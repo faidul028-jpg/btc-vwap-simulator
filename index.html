@@ -106,6 +106,19 @@ progress{width:100%;height:18px}
 .scan-note{line-height:1.55}
 @media(max-width:640px){.scan-plan{grid-template-columns:repeat(2,minmax(0,1fr))}.scan-btn{font-size:17px}.scan-name{font-size:17px}}
 
+
+.ai-card{margin-top:14px;background:#0e1730;border:1px solid #2a3862;border-radius:14px;padding:14px}
+.ai-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px 14px;flex-wrap:wrap}
+.ai-head h3{margin:0;font-size:18px}
+.ai-btn{width:100%;min-height:48px;font-size:16px;background:#25d69a;color:#07130d;margin:10px 0 4px}
+.ai-btn:disabled{opacity:.55;cursor:wait}
+.ai-out{margin-top:10px;line-height:1.6}
+.ai-out h4{margin:14px 0 4px;color:#8ff5cf;font-size:15px}
+.ai-out p{margin:4px 0;overflow-wrap:anywhere}
+.ai-err{color:#ffb3c0}
+.key-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.key-row input{flex:1 1 220px;min-width:0}
+.key-row button{margin:0;min-height:42px}
 </style>
 </head>
 <body>
@@ -115,7 +128,7 @@ progress{width:100%;height:18px}
 <div class="card notice"><b>Penting:</b> versi ini mandiri dan terpisah dari studio-film-ai maupun simulator PC.
 Saldo, posisi, pengaturan, dan riwayat tersimpan di <b>localStorage browser ini</b>, jadi berbeda antar-HP/browser dan hilang jika data browser dibersihkan (gunakan backup JSON di tab Pengaturan &amp; Data).
 Saat halaman ditutup tidak ada proses latar belakang; ketika dibuka kembali, candle 4 jam yang terlewat diproses berurutan dari data Binance publik.<br>
-<span class="muted">Bukan saldo real, tanpa API key, tidak mengirim order. Notifikasi browser hanya muncul saat halaman ini terbuka; notifikasi WhatsApp diatur terpisah oleh Muse, tool ini tidak mengirim WhatsApp sendiri.</span>
+<span class="muted">Bukan saldo real dan tidak mengirim order. API key Gemini opsional hanya untuk Pendapat AI dan tersimpan di browser ini saja. Notifikasi browser hanya muncul saat halaman ini terbuka; notifikasi WhatsApp diatur terpisah oleh Muse, tool ini tidak mengirim WhatsApp sendiri.</span>
 <p class="muted" id="installHelp" hidden>Jika tombol Install tidak membuka prompt: di Chrome Android ketuk menu ⋮ lalu “Install aplikasi” / “Tambahkan ke Layar utama”. Di iPhone Safari: tombol Bagikan lalu “Tambah ke Layar Utama”. Install dari alamat lokal/Tailscale mungkin dibatasi browser; localhost dan GitHub Pages (HTTPS) paling didukung.</p></div>
 
 <nav class="tabs" aria-label="Bagian dashboard">
@@ -133,6 +146,14 @@ Saat halaman ditutup tidak ada proses latar belakang; ketika dibuka kembali, can
 <div id="tradeScanStatus" class="muted" aria-live="polite"></div>
 <progress id="tradeScanProgress" max="100" value="0" hidden></progress>
 <div class="scan-results" id="tradeScanResults"></div>
+<div class="ai-card" id="aiOpinionCard">
+<div class="ai-head"><h3>🤖 Pendapat AI (Gemini)</h3><span class="muted" id="aiOpinionMeta">Belum diminta</span></div>
+<p class="muted monitor-note">AI hanya penasihat: membaca ringkasan hasil scan di atas dan menjelaskan dengan bahasa sederhana. AI tidak mengubah angka/saran tool dan tidak boleh menyuruh entry bila tool bilang TUNGGU. Tombol manual supaya kuota hemat.</p>
+<button class="ai-btn" id="aiOpinionBtn" onclick="requestAiOpinion()">🤖 Minta pendapat AI</button>
+<div class="muted" id="aiOpinionStatus" aria-live="polite"></div>
+<div class="ai-out" id="aiOpinionOut"></div>
+</div>
+
 <p class="muted scan-note"><b>Catatan:</b> saran analisa, bukan jaminan profit dan tidak ada order otomatis. SL/TP adalah rencana/batas risiko; exit utama strategi tetap cross candle 4 jam karena TP tetap menurunkan hasil backtest. Simulasi live BTC tidak berubah oleh fitur ini. Klik kartu hasil untuk membuka chart koin itu.</p>
 </div>
 
@@ -210,6 +231,22 @@ Saat halaman ditutup tidak ada proses latar belakang; ketika dibuka kembali, can
 <label><input id="longOnly" type="checkbox"> Long saja (tanpa short)</label>
 <button class="primary" onclick="saveSettings()">Simpan pengaturan</button>
 <p class="muted">Pengaturan berlaku untuk sinyal berikutnya dan tersimpan di browser ini.</p></div>
+<div class="card"><h2>Analisa AI Gemini</h2>
+<p class="muted">Opsional. API key hanya tersimpan di <b>localStorage browser ini</b> — tidak dikirim ke server PC/GitHub, tidak masuk backup/export JSON, dan tidak tampil lagi setelah disimpan. Browser memanggil Gemini langsung. Tanpa key, semua fitur lain tetap bekerja seperti biasa.</p>
+<p class="muted">Belum punya key? Buat gratis di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="color:#8ff5cf">Google AI Studio</a> (login Gmail → Create API key), lalu tempel di sini. <b>Jangan bagikan key ke siapa pun, termasuk lewat chat.</b></p>
+<label>API key Gemini</label>
+<div class="key-row"><input id="geminiKey" type="password" autocomplete="off" placeholder="Tempel API key di sini">
+<button type="button" id="geminiKeyToggle" onclick="toggleGeminiKeyVisibility()">Tampil</button></div>
+<label>Model Gemini <select id="geminiModel" onchange="onGeminiModelChange()">
+<option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (hemat, bawaan)</option>
+<option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (hemat)</option>
+<option value="gemini-2.5-flash">gemini-2.5-flash (lebih pintar)</option>
+<option value="__custom">Model lain (isi sendiri)</option>
+</select></label>
+<label id="geminiModelCustomWrap" hidden>Nama model lain <input id="geminiModelCustom" type="text" autocomplete="off" placeholder="mis. gemini-3.5-flash"></label>
+<div class="actions"><button class="primary" onclick="saveGeminiSettings()">Simpan key &amp; model</button>
+<button class="danger" onclick="deleteGeminiKey()">Hapus key</button></div>
+<p class="muted" id="geminiKeyStatus">Memuat status key…</p></div>
 <div class="card"><h2>Data &amp; backup</h2>
 <p class="muted">Backup JSON berisi saldo, posisi, riwayat, log, dan pengaturan. File backup versi PC dan GitHub Pages saling kompatibel. Import akan menimpa data saat ini setelah konfirmasi.</p>
 <div class="actions">
@@ -998,6 +1035,12 @@ function renderTradeScan(rows,at){
   const sorted=tradeScanSort(rows);
   document.getElementById('tradeScanResults').innerHTML=sorted.map(renderTradeScanCard).join('');
   document.getElementById('tradeScanTime').textContent='Analisa '+new Date(at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB';
+  lastTradeScan={rows:sorted,at};
+  const aiOut=document.getElementById('aiOpinionOut'),aiStatus=document.getElementById('aiOpinionStatus'),aiMeta=document.getElementById('aiOpinionMeta'),aiBtn=document.getElementById('aiOpinionBtn');
+  if(aiOut)aiOut.innerHTML='';
+  if(aiMeta)aiMeta.textContent='Belum diminta untuk scan ini';
+  if(aiBtn&&!aiOpinionLoading)aiBtn.textContent='🤖 Minta pendapat AI';
+  if(aiStatus)aiStatus.textContent='Ranking siap. Tekan Minta pendapat AI bila ingin penjelasan Gemini atas hasil ini.';
   return sorted;
 }
 
@@ -1117,6 +1160,173 @@ async function runTradeScan(){
   }finally{
     tradeScanLoading=false;btn.disabled=false;
     if(btn.textContent==='Menganalisa…')btn.textContent='🔎 Cari Trade Sekarang';
+  }
+}
+
+
+/* ===== Analisa AI Gemini (opsional, penasihat saja) =====
+   Key hanya di localStorage browser ini; browser memanggil Gemini langsung.
+   Tidak dikirim ke server PC/GitHub, tidak masuk backup/export, tidak di-log. */
+const GEMINI_KEY_STORAGE='btcVwapGeminiKeyV1';
+const GEMINI_MODEL_STORAGE='btcVwapGeminiModelV1';
+const GEMINI_DEFAULT_MODEL='gemini-3.5-flash-lite';
+let lastTradeScan=null;
+let aiOpinionLoading=false;
+function geminiKey(){try{return (localStorage.getItem(GEMINI_KEY_STORAGE)||'').trim();}catch(e){return '';}}
+function geminiModel(){
+  try{const m=(localStorage.getItem(GEMINI_MODEL_STORAGE)||'').trim();if(m)return m;}catch(e){}
+  return GEMINI_DEFAULT_MODEL;
+}
+function updateGeminiKeyStatus(msg){
+  const s=document.getElementById('geminiKeyStatus');if(!s)return;
+  s.textContent=msg||(geminiKey()?'✅ API key tersimpan di browser ini. Model: '+geminiModel()+'. Key tidak ditampilkan lagi.':'Belum ada API key tersimpan. Fitur Pendapat AI menunggu key; fitur lain tetap bekerja.');
+}
+function initGeminiSettings(){
+  const sel=document.getElementById('geminiModel'),custom=document.getElementById('geminiModelCustom');
+  if(sel){
+    const m=geminiModel();
+    if([...sel.options].some(o=>o.value===m)){sel.value=m;}
+    else{sel.value='__custom';if(custom)custom.value=m;}
+    onGeminiModelChange();
+  }
+  updateGeminiKeyStatus();
+}
+function onGeminiModelChange(){
+  const sel=document.getElementById('geminiModel'),wrap=document.getElementById('geminiModelCustomWrap');
+  if(sel&&wrap)wrap.hidden=sel.value!=='__custom';
+}
+function toggleGeminiKeyVisibility(){
+  const input=document.getElementById('geminiKey'),btn=document.getElementById('geminiKeyToggle');
+  if(!input)return;
+  const show=input.type==='password';
+  input.type=show?'text':'password';
+  if(btn)btn.textContent=show?'Sembunyi':'Tampil';
+}
+function saveGeminiSettings(){
+  const input=document.getElementById('geminiKey'),sel=document.getElementById('geminiModel'),custom=document.getElementById('geminiModelCustom');
+  const key=input?input.value.trim():'';
+  let model=sel?sel.value:GEMINI_DEFAULT_MODEL;
+  if(model==='__custom')model=custom?custom.value.trim():'';
+  if(!model){updateGeminiKeyStatus('⚠️ Nama model kosong. Isi nama model atau pilih model bawaan.');return;}
+  try{
+    if(key)localStorage.setItem(GEMINI_KEY_STORAGE,key);
+    localStorage.setItem(GEMINI_MODEL_STORAGE,model);
+  }catch(e){updateGeminiKeyStatus('⚠️ Browser menolak menyimpan (localStorage penuh/diblokir).');return;}
+  if(input){input.value='';input.type='password';}
+  const btn=document.getElementById('geminiKeyToggle');if(btn)btn.textContent='Tampil';
+  updateGeminiKeyStatus(geminiKey()?'✅ Tersimpan. API key ada di browser ini saja. Model: '+model+'. Sekarang tekan Cari Trade Sekarang, lalu Minta pendapat AI.':'Model tersimpan: '+model+'. API key belum diisi.');
+}
+function deleteGeminiKey(){
+  try{localStorage.removeItem(GEMINI_KEY_STORAGE);}catch(e){}
+  const input=document.getElementById('geminiKey');if(input)input.value='';
+  updateGeminiKeyStatus('API key dihapus dari browser ini. Fitur Pendapat AI nonaktif sampai key baru disimpan.');
+}
+function aiScanSummary(rows,at){
+  return rows.map(x=>{
+    if(x.error)return x.coin+' ('+x.symbol+'): data gagal dimuat ('+x.error+'), saran tool TUNGGU.';
+    return x.coin+' ('+x.symbol+'): harga '+x.price+' USDT; bias daily '+(x.bias===1?'LONG':'SHORT')+
+      '; jarak daily ke VWAP14 '+Number(x.distance).toFixed(2)+'%; skor kualitas '+x.score+'/4'+
+      '; status: '+x.crossStatus+'; kesiapan: '+x.readiness.replace(/[^\p{L}\p{N} ,.\/%()-]/gu,'').trim()+
+      '; SARAN TOOL: '+x.suggestion+
+      '; entry acuan '+x.entry+'; SL '+x.sl+'; TP1 '+x.tp1+' (RR 1:1,5); TP2 '+x.tp2+' (RR 1:2,5)'+
+      '; alasan tool: '+(x.reasons||[]).join(' ');
+  }).join('\n');
+}
+function buildAiPrompt(rows,at){
+  const waktu=new Date(at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'});
+  return 'Kamu penasihat trading crypto yang membantu pemilik tool memahami hasil analisa otomatis tool-nya. '+
+  'Jawab dalam Bahasa Indonesia sederhana, singkat, dan jujur.\n\n'+
+  'ATURAN KETAT (wajib):\n'+
+  '1. Kamu HANYA penasihat. Angka entry, SL, TP, skor, dan saran LONG/SHORT/TUNGGU dari tool TIDAK BOLEH diubah, dibantah, atau diganti angka lain.\n'+
+  '2. Bila saran tool untuk suatu koin adalah TUNGGU, kamu DILARANG menyuruh atau menyarankan entry sekarang pada koin itu; hanya boleh menyebut pemicu yang harus ditunggu.\n'+
+  '3. Dilarang menjanjikan profit atau memakai kata pasti untung. Ingatkan risiko secara wajar.\n'+
+  '4. Jangan mengarang data di luar ringkasan di bawah (tidak ada berita, harga, atau indikator lain).\n'+
+  '5. Exit utama strategi adalah cross candle 4 jam; TP1/TP2 hanya rencana/batas risiko.\n\n'+
+  'Waktu analisa tool: '+waktu+' WIB.\n'+
+  'Ringkasan hasil scan tool (sudah diranking dari peluang terbaik):\n'+aiScanSummary(rows,at)+'\n\n'+
+  'Balas HANYA JSON valid tanpa markdown dengan kunci persis: '+
+  '{"ringkasan":"...","paling_layak":"...","dihindari":"...","rencana":"...","risiko":"..."} '+
+  'di mana ringkasan = ringkasan pasar, paling_layak = koin paling layak dipantau dan kenapa, '+
+  'dihindari = koin yang dihindari/dijauhi sekarang dan kenapa, rencana = rencana tindakan konkret mengikuti saran tool, '+
+  'risiko = risiko utama. Tiap nilai maksimal 3 kalimat pendek.';
+}
+function parseAiOpinion(text){
+  const clean=String(text||'').replace(/```json|```/g,'').trim();
+  try{
+    const obj=JSON.parse(clean);
+    if(obj&&typeof obj==='object'){
+      const pick=k=>String(obj[k]||'').slice(0,900);
+      if(pick('ringkasan')||pick('rencana'))return{ringkasan:pick('ringkasan'),paling_layak:pick('paling_layak'),dihindari:pick('dihindari'),rencana:pick('rencana'),risiko:pick('risiko')};
+    }
+  }catch(e){}
+  return clean?{ringkasan:clean.slice(0,2500),paling_layak:'',dihindari:'',rencana:'',risiko:''}:null;
+}
+function renderAiOpinion(op,model,at){
+  const out=document.getElementById('aiOpinionOut'),meta=document.getElementById('aiOpinionMeta');
+  const sections=[['Ringkasan pasar',op.ringkasan],['Paling layak dipantau',op.paling_layak],['Yang dihindari',op.dihindari],['Rencana tindakan',op.rencana],['Risiko utama',op.risiko]];
+  out.innerHTML=sections.filter(([,v])=>v).map(([t,v])=>'<h4>'+esc(t)+'</h4><p>'+esc(v)+'</p>').join('')+
+    '<p class="muted">Pendapat AI adalah penjelasan atas saran tool, bukan jaminan profit dan bukan perintah entry. Keputusan tetap mengikuti aturan strategi.</p>';
+  if(meta)meta.textContent='Dibuat '+new Date(at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB • model '+model;
+}
+function aiErrorMessage(status,bodyText){
+  let detail='';
+  try{const j=JSON.parse(bodyText);detail=(j.error&&(j.error.message||j.error.status))||'';}catch(e){}
+  if(status===429)return 'Kuota Gemini habis atau terlalu sering meminta (429). Tunggu sebentar, atau periksa kuota/billing di Google AI Studio. Hasil scan tool tetap bisa dipakai.';
+  if(status===400)return 'Permintaan ditolak Gemini (400)'+(detail?': '+detail:'')+'. Periksa nama model dan API key di Pengaturan & Data.';
+  if(status===401||status===403)return 'API key ditolak Gemini ('+status+'). Key mungkin salah, dicabut, atau belum aktif. Buat/salin ulang key di Google AI Studio lalu simpan lagi di Pengaturan & Data.';
+  if(status===404)return 'Model Gemini tidak ditemukan (404). Nama model mungkin salah atau tidak tersedia untuk key ini. Ganti model di Pengaturan & Data, misalnya '+GEMINI_DEFAULT_MODEL+'.';
+  if(status>=500)return 'Server Gemini sedang bermasalah ('+status+'). Coba lagi beberapa saat. Hasil scan tool tetap bisa dipakai.';
+  return 'Gemini menjawab error HTTP '+status+(detail?': '+detail:'')+'. Hasil scan tool tetap bisa dipakai.';
+}
+async function requestAiOpinion(){
+  if(aiOpinionLoading)return;
+  const btn=document.getElementById('aiOpinionBtn'),status=document.getElementById('aiOpinionStatus'),out=document.getElementById('aiOpinionOut');
+  if(!lastTradeScan||!lastTradeScan.rows||!lastTradeScan.rows.length){
+    status.textContent='Scan dulu ya: tekan tombol Cari Trade Sekarang di atas, tunggu rankingnya muncul, baru minta pendapat AI.';
+    return;
+  }
+  const key=geminiKey();
+  if(!key){
+    status.textContent='API key Gemini belum tersimpan. Aku bukakan Pengaturan & Data: tempel key dari Google AI Studio, tekan Simpan, lalu kembali ke sini.';
+    showTab('pengaturan');
+    const input=document.getElementById('geminiKey');if(input)setTimeout(()=>input.focus(),50);
+    return;
+  }
+  const model=geminiModel();
+  aiOpinionLoading=true;btn.disabled=true;btn.textContent='Meminta pendapat AI…';
+  status.textContent='Mengirim ringkasan scan ke Gemini ('+model+')…';
+  const ctrl=('AbortController' in window)?new AbortController():null;
+  const timer=ctrl?setTimeout(()=>ctrl.abort(),30000):null;
+  try{
+    const resp=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({
+        contents:[{parts:[{text:buildAiPrompt(lastTradeScan.rows,lastTradeScan.at)}]}],
+        generationConfig:{temperature:0.3,maxOutputTokens:900,responseMimeType:'application/json',
+          responseSchema:{type:'OBJECT',properties:{ringkasan:{type:'STRING'},paling_layak:{type:'STRING'},dihindari:{type:'STRING'},rencana:{type:'STRING'},risiko:{type:'STRING'}},required:['ringkasan','paling_layak','dihindari','rencana','risiko']}}
+      }),
+      signal:ctrl?ctrl.signal:undefined
+    });
+    const bodyText=await resp.text();
+    if(!resp.ok)throw new Error(aiErrorMessage(resp.status,bodyText));
+    let data=null;try{data=JSON.parse(bodyText);}catch(e){}
+    const parts=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts;
+    const text=Array.isArray(parts)?parts.map(p=>p.text||'').join(''):'';
+    const op=parseAiOpinion(text);
+    if(!op)throw new Error('Gemini menjawab kosong. Coba minta pendapat AI lagi; hasil scan tool tetap bisa dipakai.');
+    renderAiOpinion(op,model,Date.now());
+    status.textContent='Selesai. Pendapat AI di bawah ini menjelaskan saran tool, tidak mengubahnya.';
+    btn.textContent='🤖 Minta pendapat AI lagi';
+  }catch(e){
+    const msg=(e&&e.name==='AbortError')?'Gemini tidak menjawab dalam 30 detik (timeout). Periksa koneksi lalu coba lagi.':String((e&&e.message)||e);
+    const friendly=/Failed to fetch|NetworkError|Load failed/i.test(msg)?'Tidak bisa menghubungi Gemini (jaringan). Periksa koneksi internet lalu coba lagi. Hasil scan tool tetap bisa dipakai.':msg;
+    out.innerHTML='<p class="ai-err">⚠️ '+esc(friendly)+'</p>';
+    status.textContent='Pendapat AI gagal dimuat; hasil scan tool di atas tetap berlaku.';
+    btn.textContent='🤖 Minta pendapat AI';
+  }finally{
+    if(timer)clearTimeout(timer);
+    aiOpinionLoading=false;btn.disabled=false;
   }
 }
 
@@ -1333,6 +1543,7 @@ setInterval(()=>{
   el('countdown').textContent=h+'j '+String(m).padStart(2,'0')+'m '+String(s).padStart(2,'0')+'d';
 },1000);
 
+initGeminiSettings();
 initBacktestSymbol();
 renderCoinButtons();
 renderMonitor();
