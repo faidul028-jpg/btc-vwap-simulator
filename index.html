@@ -73,6 +73,39 @@ progress{width:100%;height:18px}
 @media(max-width:380px){.coin-grid{grid-template-columns:minmax(0,1fr)}.coin-card:last-child{grid-column:auto}.coin-card{min-height:0}}
 @media(max-width:640px){.w{padding:10px}header.top h1{font-size:22px}.grid{grid-template-columns:1fr 1fr;gap:8px}.card{padding:13px;margin:9px 0}.v{font-size:20px}canvas.chart{height:330px}canvas.equity{height:210px}button{padding:10px 12px}}
 @media(max-width:380px){.grid{grid-template-columns:1fr}}
+
+.scan-card{border-color:#25d69a66}
+.scan-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 14px;flex-wrap:wrap}
+.scan-head h2{margin-bottom:4px}
+.scan-btn{width:100%;min-height:56px;font-size:18px;margin:8px 0 4px;background:#25d69a;color:#07130d}
+.scan-btn:disabled{opacity:.6}
+.scan-results{display:grid;gap:10px;margin-top:12px}
+.scan-coin{background:#0e1730;border:1px solid #2a3862;border-radius:14px;padding:14px;min-width:0;cursor:pointer}
+.scan-coin.top{border-color:#25d69a88}
+.scan-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px 12px;flex-wrap:wrap}
+.scan-name{font-size:19px;font-weight:800}
+.scan-rank{color:#9aa8c7;font-size:12.5px;font-weight:700}
+.scan-suggest{font-size:15px;font-weight:900;padding:6px 12px;border-radius:999px;white-space:nowrap}
+.scan-suggest.long{background:#0d3a2a;color:#25d69a}
+.scan-suggest.short{background:#3a1620;color:#ff8fa0}
+.scan-suggest.wait{background:#3a2f0d;color:#ffd166}
+.scan-ready{font-weight:800;margin:6px 0 2px}
+.scan-meta{color:#9aa8c7;font-size:13px;line-height:1.55}
+.scan-plan{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.scan-plan div{background:#151e38;border:1px solid #2a3862;border-radius:10px;padding:9px;min-width:0}
+.scan-plan span{display:block;color:#9aa8c7;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.02em}
+.scan-plan b{display:block;font-size:16px;overflow-wrap:anywhere;margin-top:2px}
+.scan-plan small{color:#9aa8c7;line-height:1.4}
+.scan-reasons{margin:8px 0 0;padding-left:19px;line-height:1.55}
+.scan-reasons li{margin:3px 0}
+.scan-warn{color:#ffd166;line-height:1.5;margin:9px 0 0}
+.scan-actions{margin-top:10px}
+.scan-actions button{margin:0;min-height:42px}
+.scan-coin details{margin-top:8px}
+.scan-coin summary{cursor:pointer;font-weight:800;padding:8px 0;color:#8ff5cf}
+.scan-note{line-height:1.55}
+@media(max-width:640px){.scan-plan{grid-template-columns:repeat(2,minmax(0,1fr))}.scan-btn{font-size:17px}.scan-name{font-size:17px}}
+
 </style>
 </head>
 <body>
@@ -94,6 +127,15 @@ Saat halaman ditutup tidak ada proses latar belakang; ketika dibuka kembali, can
 </nav>
 
 <section class="tab active" id="tab-ringkasan">
+<div class="card scan-card" id="tradeScanCard">
+<div class="scan-head"><div><h2>Cari Trade Sekarang</h2><p class="muted monitor-note">Sekali tekan, tool menganalisa BTC, ETH, SOL, BNB, XRP dari data live lalu meranking peluangnya. Saran hanya LONG/SHORT bila semua syarat strategi terpenuhi; selain itu TUNGGU.</p></div><span class="muted" id="tradeScanTime">Belum dianalisa</span></div>
+<button class="scan-btn" id="tradeScanBtn" onclick="runTradeScan()">🔎 Cari Trade Sekarang</button>
+<div id="tradeScanStatus" class="muted" aria-live="polite"></div>
+<progress id="tradeScanProgress" max="100" value="0" hidden></progress>
+<div class="scan-results" id="tradeScanResults"></div>
+<p class="muted scan-note"><b>Catatan:</b> saran analisa, bukan jaminan profit dan tidak ada order otomatis. SL/TP adalah rencana/batas risiko; exit utama strategi tetap cross candle 4 jam karena TP tetap menurunkan hasil backtest. Simulasi live BTC tidak berubah oleh fitur ini. Klik kartu hasil untuk membuka chart koin itu.</p>
+</div>
+
 <div class="grid">
 <div class="card">Harga BTC<div class="v" id="price">—</div><div class="muted" id="updated"></div></div>
 <div class="card">Equity simulasi<div class="v" id="equity">—</div><div class="muted" id="eqpct"></div></div>
@@ -232,7 +274,7 @@ let chartPrice=null,chartLoadToken=0;
 const monitorData={},monitorPrices={};
 let monitorLoading=false,monitorPricesLoading=false;
 function coinName(symbol){const c=COINS.find(x=>x[0]===symbol);return c?c[1]:symbol;}
-function fmtPrice(v,symbol){if(!Number.isFinite(v))return '—';const d=symbol==='XRPUSDT'?4:(Math.abs(v)<1?4:(Math.abs(v)<10?3:2));return f(v,d);}
+function fmtPrice(v,symbol){if(!Number.isFinite(v))return '—';const d=symbol==='XRPUSDT'?4:2;return f(v,d);}
 
 function saveState(){
   try{localStorage.setItem(STATE_KEY,JSON.stringify(state));}
@@ -889,7 +931,7 @@ async function runCompareAll(){
         const d=await backtestCoin(symbol,period,true,setStatus,i/BACKTEST_COINS.length*100,100/BACKTEST_COINS.length);
         rows.push({symbol,coin:label,candles:d.candles,from:d.from,to:d.to,...d.results[0]});
       }catch(e){
-        rows.push({symbol,coin:label,error:String(e.message||e)});
+        const msg=String(e.message||e);rows.push({symbol,coin:label,error:/HTTP (418|429)/.test(msg)?'Binance membatasi request sementara ('+msg+'). Tunggu sebentar lalu analisa ulang.':msg});
       }
     }
     rows.sort((a,b)=>(b.returnPct??-Infinity)-(a.returnPct??-Infinity));
@@ -905,6 +947,177 @@ function renderCompareResult(periodLabel,rows){
       '<tr><td><b>'+esc(x.coin)+'</b> ('+esc(x.symbol)+')</td><td colspan="8" class="neg">Gagal: '+esc(x.error)+'</td></tr>':
       '<tr><td><b>'+esc(x.coin)+'</b> ('+esc(x.symbol)+')</td><td class="'+(x.returnPct>=0?'pos':'neg')+'">'+f(x.returnPct)+'%</td><td>'+f(x.equity)+'</td><td>'+x.trades+'</td><td>'+f(x.winRate,1)+'%</td><td>'+f(x.profitFactor)+'</td><td>'+f(x.maxDrawdown)+'%</td><td>'+(x.open?'Ya':'Tidak')+'</td><td>'+x.candles.toLocaleString('id-ID')+' • '+tm(x.from)+' – '+tm(x.to)+' WIB</td></tr>').join('')+
     '</table></div><p class="muted">Catatan: bila posisi backtest masih terbuka, equity belum memasukkan PnL berjalan posisi itu. Riwayat tiap koin bisa lebih pendek dari periode; rentang aktual ditampilkan.</p>';
+}
+
+
+let tradeScanLoading=false;
+function tradeScanSort(rows){
+  return rows.slice().sort((a,b)=>{
+    const ea=a.error?1:0,eb=b.error?1:0;
+    if(ea!==eb)return ea-eb;
+    if(ea&&eb)return a.coin<b.coin?-1:1;
+    if(a.readinessRank!==b.readinessRank)return a.readinessRank-b.readinessRank;
+    if(b.score!==a.score)return b.score-a.score;
+    return a.distance-b.distance;
+  });
+}
+function openScanChart(symbol){
+  showTab('chart');
+  setChartSymbol(symbol,true);
+}
+function scanCardClick(event,symbol){
+  if(event.target.closest('summary,button,a'))return;
+  openScanChart(symbol);
+}
+function renderTradeScanCard(x,idx){
+  if(x.error){
+    return '<article class="scan-coin" onclick="scanCardClick(event,\''+x.symbol+'\')"><div class="scan-top"><div><span class="scan-name">'+esc(x.coin)+'</span> <span class="scan-rank">#'+(idx+1)+' • '+esc(x.symbol)+'</span></div><span class="scan-suggest wait">TUNGGU</span></div>'+
+      '<p class="scan-ready">Data gagal dimuat</p><p class="scan-warn">⚠️ '+esc(x.error)+' Koin lain tetap dianalisa; coba analisa ulang.</p>'+
+      '<div class="scan-actions"><button onclick="openScanChart(\''+x.symbol+'\')">Buka chart '+esc(x.coin)+'</button></div></article>';
+  }
+  const cls=x.suggestion==='LONG'?'long':(x.suggestion==='SHORT'?'short':'wait');
+  const plan='<div class="scan-plan">'+
+    '<div><span>Zona entry acuan</span><b>'+fmtPrice(x.entryLow,x.symbol)+' – '+fmtPrice(x.entryHigh,x.symbol)+'</b><small>Acuan '+fmtPrice(x.entry,x.symbol)+' USDT • '+esc(x.entryBasis||'')+'</small></div>'+
+    '<div><span>Stop loss (SL)</span><b>'+fmtPrice(x.sl,x.symbol)+'</b><small>Risiko '+f(x.slPct)+'% dari entry</small></div>'+
+    '<div><span>TP1 • 1,5R</span><b>'+fmtPrice(x.tp1,x.symbol)+'</b><small>+'+f(x.tp1Pct)+'% • RR 1:1,5</small></div>'+
+    '<div><span>TP2 • 2,5R</span><b>'+fmtPrice(x.tp2,x.symbol)+'</b><small>+'+f(x.tp2Pct)+'% • RR 1:2,5</small></div></div>'+
+    '<p class="scan-meta"><b>Pemicu:</b> '+esc(x.triggerText)+'<br><b>SL dihitung:</b> '+esc(x.slBasis)+'</p>'+
+    '<ul class="scan-reasons">'+x.reasons.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul>'+
+    '<p class="scan-warn">⚠️ '+esc(x.warning)+'</p>';
+  const head='<div class="scan-top"><div><span class="scan-name">'+esc(x.coin)+'</span> <span class="scan-rank">#'+(idx+1)+' • '+esc(x.symbol)+' • '+fmtPrice(x.price,x.symbol)+' USDT</span></div><span class="scan-suggest '+cls+'">'+esc(x.suggestion)+'</span></div>'+
+    '<p class="scan-ready">'+esc(x.readiness)+'</p>'+
+    '<p class="scan-meta">Bias daily '+(x.bias===1?'LONG':'SHORT')+' • jarak ke VWAP '+f(x.distance)+'% • skor '+x.score+'/4 • '+esc(x.crossStatus)+'</p>';
+  const actions='<div class="scan-actions"><button onclick="openScanChart(\''+x.symbol+'\')">Buka chart '+esc(x.coin)+'</button></div>';
+  if(idx<2){
+    return '<article class="scan-coin top" onclick="scanCardClick(event,\''+x.symbol+'\')">'+head+plan+actions+'</article>';
+  }
+  return '<article class="scan-coin" onclick="scanCardClick(event,\''+x.symbol+'\')">'+head+
+    '<details><summary>Lihat rencana entry, SL/TP &amp; alasan</summary>'+plan+'</details>'+actions+'</article>';
+}
+function renderTradeScan(rows,at){
+  const sorted=tradeScanSort(rows);
+  document.getElementById('tradeScanResults').innerHTML=sorted.map(renderTradeScanCard).join('');
+  document.getElementById('tradeScanTime').textContent='Analisa '+new Date(at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB';
+  return sorted;
+}
+
+function buildTradeScan(symbol,price,dailyRows,h4Rows,config,now){
+  const cfg=config||DEFAULT_CONFIG;
+  const closed=h4Rows.filter(c=>c.closeTime<now);
+  if(closed.length<35||dailyRows.length<20)throw new Error('Data candle belum cukup untuk analisa.');
+  const signal=closed[closed.length-1],prev=closed[closed.length-2];
+  const a=analyze(signal,prev,now,dailyRows,cfg);
+  if(!a||!a.bias)throw new Error('Bias daily belum bisa ditentukan.');
+  const current=h4Rows[h4Rows.length-1];
+  const trigger=(current&&current.closeTime>=now&&current.vwap)?current.vwap:signal.vwap;
+  const dir=a.bias,dirName=dir===1?'LONG':'SHORT';
+  const prior=closed.slice(-21,-1);
+  const avgVol=prior.reduce((s,c)=>s+c.volume,0)/prior.length;
+  const volumeRatio=avgVol?signal.volume/avgVol:0;
+  let trSum=0;
+  for(let i=closed.length-14;i<closed.length;i++){
+    const c=closed[i],pc=closed[i-1].close;
+    trSum+=Math.max(c.high-c.low,Math.abs(c.high-pc),Math.abs(c.low-pc));
+  }
+  const atr=trSum/14;
+  const breakout=dir===1?Math.max(...prior.map(c=>c.high)):Math.min(...prior.map(c=>c.low));
+  const breakoutPct=dir*(breakout/price-1)*100;
+  const maxDistance=Number(cfg.maxDistance),minScore=Number(cfg.minScore);
+  const distanceOk=a.distance<=maxDistance,scoreOk=a.score>=minScore;
+  const longOnlyBlock=!!cfg.longOnly&&dir===-1;
+  let readiness,readinessRank;
+  if(a.valid){readiness='✅ Siap entry — semua syarat terpenuhi';readinessRank=0;}
+  else if(!distanceOk){readiness='⛔ Terhalang jarak daily';readinessRank=4;}
+  else if(longOnlyBlock){readiness='⛔ Mode long saja aktif';readinessRank=3;}
+  else if(a.cross&&!a.aligned){readiness='↩️ Melawan bias daily';readinessRank=3;}
+  else if(a.aligned&&!scoreOk){readiness='⭐ Skor kurang';readinessRank=2;}
+  else{readiness='⏳ Dekat, tunggu cross';readinessRank=1;}
+  const suggestion=a.valid?dirName:'TUNGGU';
+  const crossStatus=a.aligned?'fresh cross 4 jam searah bias':(a.cross?'fresh cross 4 jam melawan bias':'belum ada fresh cross 4 jam');
+  const entry=(a.valid||a.aligned)?price:trigger;
+  const entryBasis=a.valid?'harga live saat sinyal valid':(a.aligned?'harga live, tetapi entry ditahan sampai penghalang hilang':'bersyarat di pemicu cross, bukan entry sekarang');
+  const entryLow=entry-0.25*atr,entryHigh=entry+0.25*atr;
+  const invalidation=dir===1?Math.min(entry,trigger):Math.max(entry,trigger);
+  const sl=invalidation-dir*0.5*atr;
+  const risk=Math.abs(entry-sl);
+  const tp1=entry+dir*1.5*risk,tp2=entry+dir*2.5*risk;
+  let triggerText;
+  if(a.valid){
+    triggerText='Sinyal '+dirName+' sudah terkonfirmasi pada close candle 4 jam terakhir. Entry acuan memakai harga live; jangan mengejar bila harga sudah menjauh dari zona.';
+  }else if(!distanceOk){
+    triggerText='Jangan entry sekarang. Tunggu jarak daily ke VWAP kembali ≤ '+f(maxDistance)+'% lalu muncul fresh cross 4 jam searah '+dirName+' (VWAP 4 jam saat ini sekitar '+fmtPrice(trigger,symbol)+').';
+  }else if(longOnlyBlock){
+    triggerText='Bias SHORT, tetapi mode Long saja aktif. Rencana ini hanya bersyarat bila mode itu dimatikan dan fresh cross SHORT terkonfirmasi.';
+  }else if(a.aligned&&!scoreOk){
+    triggerText='Cross searah sudah terjadi, tetapi skor '+a.score+'/4 di bawah minimum '+minScore+'/4. Tunggu setup berikutnya dengan skor cukup; rencana batal bila cross berbalik melawan bias.';
+  }else if(a.cross&&!a.aligned){
+    triggerText='Cross terakhir melawan bias '+dirName+'. Tunggu candle 4 jam close cross kembali searah bias, melewati VWAP 4 jam sekitar '+fmtPrice(trigger,symbol)+', dengan skor ≥ '+minScore+'/4.';
+  }else if(dir===1&&signal.close>signal.vwap){
+    triggerText='Harga sudah di atas VWAP tetapi belum fresh cross. Tunggu candle 4 jam close di bawah VWAP, lalu candle berikutnya close kembali di atas VWAP (saat ini sekitar '+fmtPrice(trigger,symbol)+').';
+  }else if(dir===-1&&signal.close<signal.vwap){
+    triggerText='Harga sudah di bawah VWAP tetapi belum fresh cross. Tunggu candle 4 jam close di atas VWAP, lalu candle berikutnya close kembali di bawah VWAP (saat ini sekitar '+fmtPrice(trigger,symbol)+').';
+  }else{
+    triggerText='Tunggu candle 4 jam close cross '+(dir===1?'ke atas':'ke bawah')+' VWAP 4 jam (saat ini sekitar '+fmtPrice(trigger,symbol)+') dengan skor ≥ '+minScore+'/4.';
+  }
+  const failed=a.checks.filter(c=>!c.ok).map(c=>c.name);
+  const reasons=[
+    'Bias daily '+dirName+'; jarak daily ke VWAP14 '+f(a.distance)+'% '+(distanceOk?'(masih dalam batas '+f(maxDistance)+'%).':'(melebihi batas '+f(maxDistance)+'%, jadi jangan mengejar).'),
+    'Candle 4 jam terakhir: '+crossStatus+'; close '+fmtPrice(signal.close,symbol)+' vs VWAP '+fmtPrice(signal.vwap,symbol)+'.',
+    'Skor kualitas '+a.score+'/4'+(failed.length?'; yang belum lolos: '+failed.join(', ')+'.':'; semua poin kualitas lolos.'),
+    'Volume candle sinyal '+f(volumeRatio)+'× rata-rata 20 candle sebelumnya; body searah bias '+f(a.bodyAligned)+'%.',
+    'Level breakout Donchian20 4 jam '+(dir===1?'di atas':'di bawah')+' sekitar '+fmtPrice(breakout,symbol)+' ('+(breakoutPct>=0?f(breakoutPct)+'% lagi':'sudah dilewati '+f(Math.abs(breakoutPct))+'%')+'); ATR14 4 jam '+fmtPrice(atr,symbol)+' USDT ('+f(atr/price*100)+'%).'
+  ];
+  let warning;
+  if(a.valid)warning='Sinyal valid bukan jaminan profit. Periksa harga live sebelum bertindak; exit utama tetap cross 4 jam melawan posisi atau bias daily berbalik.';
+  else if(!distanceOk)warning='Tren searah, tetapi harga sudah terlalu jauh dari VWAP. Mengejar di sini berisiko kena koreksi; rencana di atas hanya bersyarat.';
+  else if(a.aligned&&!scoreOk)warning='Cross ada, tetapi kualitas setup belum cukup menurut aturan strategi. Memaksa entry berarti keluar dari aturan yang dibacktest.';
+  else warning='Belum ada sinyal entry yang sah menurut strategi. Angka entry/SL/TP adalah rencana bersyarat, bukan perintah entry sekarang.';
+  return {symbol,coin:coinName(symbol),price,bias:dir,distance:a.distance,score:a.score,
+    cross:a.cross,aligned:a.aligned,crossStatus,valid:a.valid,suggestion,readiness,readinessRank,
+    trigger,triggerText,entry,entryBasis,entryLow,entryHigh,sl,tp1,tp2,
+    slPct:Math.abs(sl/entry-1)*100,tp1Pct:Math.abs(tp1/entry-1)*100,tp2Pct:Math.abs(tp2/entry-1)*100,
+    atr,volumeRatio,bodyAligned:a.bodyAligned,breakout,breakoutPct,reasons,warning,
+    slBasis:'level invalidasi '+(dir===1?'terendah':'tertinggi')+' antara entry acuan dan VWAP 4 jam ('+fmtPrice(invalidation,symbol)+') '+(dir===1?'dikurangi':'ditambah')+' buffer 0,5×ATR14 4 jam ('+fmtPrice(0.5*atr,symbol)+').',
+    signalCloseTime:signal.closeTime,error:null};
+}
+async function runTradeScan(){
+  if(tradeScanLoading)return;
+  tradeScanLoading=true;
+  const btn=document.getElementById('tradeScanBtn'),status=document.getElementById('tradeScanStatus'),prog=document.getElementById('tradeScanProgress');
+  btn.disabled=true;btn.textContent='Menganalisa…';prog.hidden=false;prog.value=0;
+  const rows=[];
+  try{
+    status.textContent='Mengambil harga live semua koin…';
+    const priceMap={};
+    try{
+      const tickers=await fetchJson('/ticker/price?symbols='+encodeURIComponent(JSON.stringify(COINS.map(c=>c[0]))));
+      (Array.isArray(tickers)?tickers:[tickers]).forEach(t=>{if(COINS.some(c=>c[0]===t.symbol))priceMap[t.symbol]=Number(t.price);});
+    }catch(e){}
+    for(let i=0;i<COINS.length;i++){
+      const [symbol,label]=COINS[i];
+      status.textContent='Menganalisa '+label+' ('+(i+1)+' dari '+COINS.length+')…';
+      prog.value=i/COINS.length*100;
+      try{
+        const [dailyRaw,h4Raw]=await Promise.all([
+          fetchJson('/klines?symbol='+symbol+'&interval=1d&limit=60'),
+          fetchJson('/klines?symbol='+symbol+'&interval=4h&limit=80')
+        ]);
+        let livePrice=priceMap[symbol];
+        if(!Number.isFinite(livePrice))livePrice=Number((await fetchJson('/ticker/price?symbol='+symbol)).price);
+        rows.push(buildTradeScan(symbol,livePrice,parse(dailyRaw),parse(h4Raw),state.config,Date.now()));
+      }catch(e){
+        const msg=String(e.message||e);rows.push({symbol,coin:label,error:/HTTP (418|429)/.test(msg)?'Binance membatasi request sementara ('+msg+'). Tunggu sebentar lalu analisa ulang.':msg});
+      }
+      prog.value=(i+1)/COINS.length*100;
+    }
+    const sorted=renderTradeScan(rows,Date.now());
+    const best=sorted.find(x=>!x.error);
+    status.textContent=best?('Selesai. Peluang teratas: '+best.coin+' — '+best.suggestion+' ('+best.readiness+').'):'Analisa selesai, tetapi semua koin gagal dimuat.';
+    btn.textContent='🔎 Analisa ulang';
+  }finally{
+    tradeScanLoading=false;btn.disabled=false;
+    if(btn.textContent==='Menganalisa…')btn.textContent='🔎 Cari Trade Sekarang';
+  }
 }
 
 function showTab(name){

@@ -6,8 +6,10 @@ Simulator paper trading BTCUSDT (simulasi live tetap BTC; BTC/ETH/SOL/BNB/XRP bi
 - Bukan saldo real, tanpa API key, tidak mengirim order. Data publik Binance.
 - Versi GitHub Pages hanya berjalan saat halaman terbuka; saldo tersimpan di browser perangkat dan terpisah dari versi PC. Saat dibuka kembali, candle 4 jam yang terlewat diproses berurutan.
 - Bisa di-install sebagai aplikasi (PWA) lewat tombol **Install App** atau menu browser.
-- Dashboard mobile-first dengan tab Ringkasan, Chart (panel pantau 5 koin: harga live, perubahan 24 jam, bias daily, jarak ke VWAP14, skor sinyal 4 jam, status sinyal; klik kartu untuk chart candlestick+VWAP14 live koin itu, timeframe 1 menit–1 bulan), Jurnal & Statistik (equity curve, PnL per bulan, long vs short, streak), Backtest multi-koin BTC/ETH/SOL/BNB/XRP (sekitar 166 hari / 1 / 3 / 5 tahun, rincian per tahun, dan mode Bandingkan semua koin), dan Pengaturan & Data.
+- Dashboard mobile-first dengan tab Ringkasan (termasuk tombol **Cari Trade Sekarang**: analisa live BTC/ETH/SOL/BNB/XRP, ranking peluang, saran LONG/SHORT hanya bila semua syarat strategi terpenuhi atau TUNGGU dengan pemicu, rencana zona entry/SL/TP1/TP2, alasan dan peringatan risiko; hanya saran analisa, tanpa order otomatis), Chart (panel pantau 5 koin: harga live, perubahan 24 jam, bias daily, jarak ke VWAP14, skor sinyal 4 jam, status sinyal; klik kartu untuk chart candlestick+VWAP14 live koin itu, timeframe 1 menit–1 bulan), Jurnal & Statistik (equity curve, PnL per bulan, long vs short, streak), Backtest multi-koin BTC/ETH/SOL/BNB/XRP (sekitar 166 hari / 1 / 3 / 5 tahun, rincian per tahun, dan mode Bandingkan semua koin), dan Pengaturan & Data.
 - Backup JSON dapat di-export/import dan kompatibel dengan versi PC. Export trade CSV juga tersedia.
 - Notifikasi browser hanya muncul saat halaman terbuka. Notifikasi WhatsApp diatur terpisah oleh Muse; tool ini tidak mengirim WhatsApp sendiri.
+
+SL pada Cari Trade Sekarang dihitung dari level invalidasi antara entry acuan dan VWAP 4 jam, ditambah buffer 0,5×ATR14 4 jam; TP1=1,5R dan TP2=2,5R sebagai rencana/batas risiko, sedangkan exit utama strategi tetap cross candle 4 jam.
 
 Strategi entry/exit tidak berubah: bias daily VWAP14, batas jarak daily, fresh confirmed 4h close-cross, skor kualitas 4 poin, exit opposite cross atau bias daily berbalik, fee simulasi 0,07% per eksekusi.
