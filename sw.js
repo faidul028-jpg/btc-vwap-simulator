@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'btc-vwap-simulator-v3';
+const CACHE = 'btc-vwap-simulator-v4';
 const APP_SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', event => {

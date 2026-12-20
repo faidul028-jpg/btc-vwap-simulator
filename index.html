@@ -109,14 +109,23 @@ Saat halaman ditutup tidak ada proses latar belakang; ketika dibuka kembali, can
 
 <section class="tab" id="tab-backtest">
 <div class="card"><h2>Backtest &amp; perbandingan strategi</h2>
-<p class="muted">Menguji 4 varian lama dari data Binance publik. Ini hanya perbandingan, tidak mengubah saldo/posisi/pengaturan simulasi live. Periode panjang mengambil data bertahap (pagination), jadi bisa memakan waktu.</p>
+<p class="muted">Simulasi live saat ini tetap <b>BTC</b> (chart, saldo, posisi, notifikasi). Koin lain hanya untuk backtest dan tidak mengubah simulasi live. Menguji 4 varian lama dari data Binance publik untuk koin terpilih. Periode panjang mengambil data bertahap (pagination), jadi bisa memakan waktu. Bila riwayat koin lebih pendek dari periode, rentang aktual yang tersedia yang dipakai.</p>
+<label>Koin backtest <select id="backtestSymbol" onchange="saveBacktestSymbol()">
+<option value="BTCUSDT">BTC (BTCUSDT)</option>
+<option value="ETHUSDT">ETH (ETHUSDT)</option>
+<option value="SOLUSDT">SOL (SOLUSDT)</option>
+<option value="BNBUSDT">BNB (BNBUSDT)</option>
+<option value="XRPUSDT">XRP (XRPUSDT)</option>
+</select></label>
 <label>Periode <select id="backtestPeriod">
 <option value="166d">Sekitar 166 hari (1.000 candle 4 jam)</option>
 <option value="1y">1 tahun</option>
 <option value="3y">3 tahun</option>
 <option value="5y">5 tahun</option>
 </select></label>
-<button class="primary" id="backtestBtn" onclick="runBacktest()">Jalankan backtest</button>
+<div class="actions"><button class="primary" id="backtestBtn" onclick="runBacktest()">Jalankan backtest koin terpilih</button>
+<button id="compareBtn" onclick="runCompareAll()">Bandingkan semua koin</button></div>
+<p class="muted">“Bandingkan semua koin” menjalankan varian Pengaturan sekarang untuk BTC, ETH, SOL, BNB, XRP pada periode terpilih.</p>
 <div id="backtestStatus" class="muted"></div>
 <progress id="backtestProgress" max="100" value="0" hidden></progress>
 <div id="backtest"></div></div>
@@ -604,19 +613,34 @@ function resetSim(){
   saveState();renderSettings();
   refresh();
 }
+const BACKTEST_COINS=[['BTCUSDT','BTC'],['ETHUSDT','ETH'],['SOLUSDT','SOL'],['BNBUSDT','BNB'],['XRPUSDT','XRP']];
+const BACKTEST_SYMBOL_KEY='btcVwapBacktestSymbol';
+function coinLabel(symbol){const c=BACKTEST_COINS.find(x=>x[0]===symbol);return c?c[1]:symbol;}
+function selectedBacktestSymbol(){
+  const v=el('backtestSymbol')?el('backtestSymbol').value:'BTCUSDT';
+  return BACKTEST_COINS.some(c=>c[0]===v)?v:'BTCUSDT';
+}
+function saveBacktestSymbol(){try{localStorage.setItem(BACKTEST_SYMBOL_KEY,selectedBacktestSymbol());}catch(e){}}
+function initBacktestSymbol(){
+  let saved='BTCUSDT';
+  try{saved=localStorage.getItem(BACKTEST_SYMBOL_KEY)||'BTCUSDT';}catch(e){}
+  if(!BACKTEST_COINS.some(c=>c[0]===saved))saved='BTCUSDT';
+  if(el('backtestSymbol'))el('backtestSymbol').value=saved;
+}
 const BACKTEST_PERIODS={
   '166d':{label:'Sekitar 166 hari',h4:1000},
   '1y':{label:'1 tahun',h4:2196},
   '3y':{label:'3 tahun',h4:6576},
   '5y':{label:'5 tahun',h4:10956}
 };
-async function fetchKlinesPaginated(interval,totalNeeded,onProgress){
+async function fetchKlinesPaginated(symbol,interval,totalNeeded,onProgress){
+  if(!BACKTEST_COINS.some(c=>c[0]===symbol))throw new Error('Koin backtest tidak didukung: '+symbol);
   // Ambil mundur bertahap, maks 1000 candle per request.
   const byOpen=new Map();
   let endTime=null;
   while(byOpen.size<totalNeeded){
     const limit=Math.min(1000,totalNeeded-byOpen.size);
-    let path='/klines?symbol=BTCUSDT&interval='+encodeURIComponent(interval)+'&limit='+limit;
+    let path='/klines?symbol='+encodeURIComponent(symbol)+'&interval='+encodeURIComponent(interval)+'&limit='+limit;
     if(endTime!==null)path+='&endTime='+endTime;
     const rows=await fetchJson(path);
     if(!Array.isArray(rows)||!rows.length)break;
@@ -655,8 +679,12 @@ function runBacktestVariant(h4Rows,dailyRows,cfg,collectYearly){
     maxdd=Math.min(maxdd,(equity/peak-1)*100);
   }
   const wins=trades.filter(x=>x>0).length;
+  const grossWin=trades.filter(x=>x>0).reduce((a,x)=>a+x,0);
+  const grossLoss=Math.abs(trades.filter(x=>x<=0).reduce((a,x)=>a+x,0));
   const result={returnPct:(equity/state.initial-1)*100,equity,trades:trades.length,
-    winRate:trades.length?wins/trades.length*100:0,maxDrawdown:maxdd,open:!!pos};
+    winRate:trades.length?wins/trades.length*100:0,
+    profitFactor:grossLoss?grossWin/grossLoss:(grossWin?999:0),
+    maxDrawdown:maxdd,open:!!pos};
   let yearly=[];
   if(collectYearly){
     const byYear={};let equityBeforeYear=state.initial,lastYear=null;
@@ -673,52 +701,88 @@ function runBacktestVariant(h4Rows,dailyRows,cfg,collectYearly){
   }
   return {result,yearly};
 }
+async function backtestCoin(symbol,period,onlyCurrent,setStatus,basePct,spanPct){
+  const label=coinLabel(symbol);
+  const h4Needed=period.h4+30;
+  const dailyNeeded=Math.ceil(period.h4/6)+60;
+  const pct=p=>basePct+spanPct*p/100;
+  setStatus(label+': mengambil data daily…',pct(2));
+  const dailyRaw=await fetchKlinesPaginated(symbol,'1d',dailyNeeded,(done,total)=>
+    setStatus(label+': mengambil data daily '+done.toLocaleString('id-ID')+' / '+total.toLocaleString('id-ID')+' candle…',pct(2+done/total*18)));
+  setStatus(label+': mengambil data 4 jam…',pct(20));
+  const h4Raw=await fetchKlinesPaginated(symbol,'4h',h4Needed,(done,total)=>
+    setStatus(label+': mengambil data 4 jam '+done.toLocaleString('id-ID')+' / '+total.toLocaleString('id-ID')+' candle…',pct(20+done/total*65)));
+  const dailyRows=parse(dailyRaw);
+  const h4All=parse(h4Raw);
+  const h4Rows=h4All.slice(-period.h4);
+  if(h4Rows.length<50||dailyRows.length<30)throw new Error('Data Binance '+label+' yang diterima terlalu sedikit.');
+  let variants=[
+    ['Pengaturan sekarang',{...state.config}],
+    ['Skor 4/4',{...state.config,minScore:4}],
+    ['Long saja',{...state.config,longOnly:true}],
+    ['Long+Short skor 3',{...state.config,longOnly:false,minScore:3}]
+  ];
+  if(onlyCurrent)variants=variants.slice(0,1);
+  const results=[];let yearly=[];
+  for(let i=0;i<variants.length;i++){
+    const [name,cfg]=variants[i];
+    setStatus(label+': menghitung varian '+(i+1)+' dari '+variants.length+': '+name+'…',pct(85+i*(12/Math.max(1,variants.length))));
+    await new Promise(r=>setTimeout(r,10));
+    const out=runBacktestVariant(h4Rows,dailyRows,cfg,i===0&&!onlyCurrent);
+    results.push({name,...out.result});
+    if(i===0)yearly=out.yearly;
+  }
+  return {symbol,coin:label,periodLabel:period.label,candles:h4Rows.length,
+    from:h4Rows[0].openTime,to:h4Rows[h4Rows.length-1].closeTime,results,yearly};
+}
 async function runBacktest(){
-  const btn=el('backtestBtn'),status=el('backtestStatus'),prog=el('backtestProgress');
-  const periodKey=el('backtestPeriod').value;
-  const period=BACKTEST_PERIODS[periodKey]||BACKTEST_PERIODS['166d'];
-  btn.disabled=true;prog.hidden=false;prog.value=0;
+  const btn=el('backtestBtn'),cmp=el('compareBtn'),status=el('backtestStatus'),prog=el('backtestProgress');
+  const period=BACKTEST_PERIODS[el('backtestPeriod').value]||BACKTEST_PERIODS['166d'];
+  const symbol=selectedBacktestSymbol();saveBacktestSymbol();
+  btn.disabled=true;if(cmp)cmp.disabled=true;prog.hidden=false;prog.value=0;
   el('backtest').innerHTML='';
-  const setStatus=(txt,pct)=>{status.textContent=txt;if(pct!==undefined)prog.value=pct;};
+  const setStatus=(txt,p)=>{status.textContent=txt;if(p!==undefined)prog.value=p;};
   try{
-    // Tambah warmup agar VWAP14 candle pertama periode tetap benar.
-    const h4Needed=period.h4+30;
-    const dailyNeeded=Math.ceil(period.h4/6)+60;
-    setStatus('Mengambil data daily…',2);
-    const dailyRaw=await fetchKlinesPaginated('1d',dailyNeeded,(done,total)=>
-      setStatus('Mengambil data daily: '+done.toLocaleString('id-ID')+' / '+total.toLocaleString('id-ID')+' candle…',2+done/total*18));
-    setStatus('Mengambil data 4 jam…',20);
-    const h4Raw=await fetchKlinesPaginated('4h',h4Needed,(done,total)=>
-      setStatus('Mengambil data 4 jam: '+done.toLocaleString('id-ID')+' / '+total.toLocaleString('id-ID')+' candle…',20+done/total*65));
-    const dailyRows=parse(dailyRaw);
-    const h4All=parse(h4Raw);
-    const h4Rows=h4All.slice(-period.h4);
-    if(h4Rows.length<50||dailyRows.length<30)throw new Error('Data Binance yang diterima terlalu sedikit.');
-    const variants=[
-      ['Pengaturan sekarang',{...state.config}],
-      ['Skor 4/4',{...state.config,minScore:4}],
-      ['Long saja',{...state.config,longOnly:true}],
-      ['Long+Short skor 3',{...state.config,longOnly:false,minScore:3}]
-    ];
-    const results=[];let yearly=[];
-    for(let i=0;i<variants.length;i++){
-      const [name,cfg]=variants[i];
-      setStatus('Menghitung varian '+(i+1)+' dari 4: '+name+'…',85+i*3);
-      await new Promise(r=>setTimeout(r,10));
-      const out=runBacktestVariant(h4Rows,dailyRows,cfg,i===0);
-      results.push({name,...out.result});
-      if(i===0)yearly=out.yearly;
-    }
-    setStatus('Backtest selesai.',100);
-    el('backtest').innerHTML=renderBacktestResult({
-      periodLabel:period.label,candles:h4Rows.length,
-      from:h4Rows[0].openTime,to:h4Rows[h4Rows.length-1].closeTime,results,yearly});
+    const d=await backtestCoin(symbol,period,false,setStatus,0,100);
+    setStatus('Backtest '+d.coin+' selesai.',100);
+    el('backtest').innerHTML=renderBacktestResult(d);
   }catch(e){
     setStatus('Backtest gagal.',0);
     el('backtest').innerHTML='<p class="neg">Backtest gagal: '+esc(e.message||e)+'</p>';
-  }finally{btn.disabled=false;}
+  }finally{btn.disabled=false;if(cmp)cmp.disabled=false;}
 }
-
+async function runCompareAll(){
+  const btn=el('backtestBtn'),cmp=el('compareBtn'),status=el('backtestStatus'),prog=el('backtestProgress');
+  const period=BACKTEST_PERIODS[el('backtestPeriod').value]||BACKTEST_PERIODS['166d'];
+  btn.disabled=true;cmp.disabled=true;prog.hidden=false;prog.value=0;
+  el('backtest').innerHTML='';
+  const setStatus=(txt,p)=>{status.textContent=txt;if(p!==undefined)prog.value=p;};
+  const rows=[];
+  try{
+    for(let i=0;i<BACKTEST_COINS.length;i++){
+      const [symbol,label]=BACKTEST_COINS[i];
+      setStatus('Membandingkan koin '+(i+1)+' dari '+BACKTEST_COINS.length+': '+label+'…',i/BACKTEST_COINS.length*100);
+      try{
+        const d=await backtestCoin(symbol,period,true,setStatus,i/BACKTEST_COINS.length*100,100/BACKTEST_COINS.length);
+        rows.push({symbol,coin:label,candles:d.candles,from:d.from,to:d.to,...d.results[0]});
+      }catch(e){
+        rows.push({symbol,coin:label,error:String(e.message||e)});
+      }
+    }
+    rows.sort((a,b)=>(b.returnPct??-Infinity)-(a.returnPct??-Infinity));
+    setStatus('Perbandingan semua koin selesai.',100);
+    el('backtest').innerHTML=renderCompareResult(period.label,rows);
+  }finally{btn.disabled=false;cmp.disabled=false;}
+}
+function renderCompareResult(periodLabel,rows){
+  return '<h3>Perbandingan semua koin — Pengaturan sekarang</h3>'+
+    '<p class="muted">'+esc(periodLabel)+' • diurutkan dari return tertinggi • simulasi live tetap BTC, hasil ini tidak mengubah saldo/posisi.</p>'+
+    '<div class="tablewrap"><table><tr><th>Koin</th><th>Return</th><th>Equity</th><th>Trade</th><th>Win rate</th><th>Profit factor</th><th>Max DD</th><th>Posisi terbuka</th><th>Candle / rentang</th></tr>'+
+    rows.map(x=>x.error?
+      '<tr><td><b>'+esc(x.coin)+'</b> ('+esc(x.symbol)+')</td><td colspan="8" class="neg">Gagal: '+esc(x.error)+'</td></tr>':
+      '<tr><td><b>'+esc(x.coin)+'</b> ('+esc(x.symbol)+')</td><td class="'+(x.returnPct>=0?'pos':'neg')+'">'+f(x.returnPct)+'%</td><td>'+f(x.equity)+'</td><td>'+x.trades+'</td><td>'+f(x.winRate,1)+'%</td><td>'+f(x.profitFactor)+'</td><td>'+f(x.maxDrawdown)+'%</td><td>'+(x.open?'Ya':'Tidak')+'</td><td>'+x.candles.toLocaleString('id-ID')+' • '+tm(x.from)+' – '+tm(x.to)+' WIB</td></tr>').join('')+
+    '</table></div><p class="muted">Catatan: bila posisi backtest masih terbuka, equity belum memasukkan PnL berjalan posisi itu. Riwayat tiap koin bisa lebih pendek dari periode; rentang aktual ditampilkan.</p>';
+}
 
 function showTab(name){
   document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('active',s.id==='tab-'+name));
@@ -919,9 +983,9 @@ function renderBacktestResult(d){
     d.yearly.map(y=>'<tr><td>'+y.year+'</td><td>'+y.trades+'</td><td>'+f(y.winRate,1)+'%</td><td class="'+(y.pnl>=0?'pos':'neg')+'">'+f(y.pnl)+' USDT</td><td class="'+(y.returnPct>=0?'pos':'neg')+'">'+f(y.returnPct)+'%</td><td>'+f(y.endEquity)+' USDT</td></tr>').join('')+
     '</table></div><p class="muted">*Equity akhir tahun setelah trade selesai terakhir tahun itu; fee entry posisi yang masih terbuka dan PnL berjalan tidak dimasukkan.</p>'
     :'<p class="muted">Tidak ada trade selesai pada varian Pengaturan sekarang untuk dirinci per tahun.</p>';
-  return '<p class="muted">'+esc(d.periodLabel||'')+' • '+d.candles.toLocaleString('id-ID')+' candle 4 jam • '+tm(d.from)+' sampai '+tm(d.to)+' WIB</p>'+
-    '<div class="tablewrap"><table><tr><th>Strategi</th><th>Return</th><th>Equity</th><th>Trade</th><th>Win rate</th><th>Max DD</th></tr>'+
-    d.results.map(x=>'<tr><td>'+esc(x.name)+(x.open?' (posisi terbuka)':'')+'</td><td class="'+(x.returnPct>=0?'pos':'neg')+'">'+f(x.returnPct)+'%</td><td>'+f(x.equity)+'</td><td>'+x.trades+'</td><td>'+f(x.winRate,1)+'%</td><td>'+f(x.maxDrawdown)+'%</td></tr>').join('')+
+  return '<h3>Backtest '+esc(d.coin||'')+' ('+esc(d.symbol||'')+')</h3><p class="muted">'+esc(d.periodLabel||'')+' • '+d.candles.toLocaleString('id-ID')+' candle 4 jam • '+tm(d.from)+' sampai '+tm(d.to)+' WIB</p>'+
+    '<div class="tablewrap"><table><tr><th>Strategi</th><th>Return</th><th>Equity</th><th>Trade</th><th>Win rate</th><th>Profit factor</th><th>Max DD</th></tr>'+
+    d.results.map(x=>'<tr><td>'+esc(x.name)+(x.open?' (posisi terbuka)':'')+'</td><td class="'+(x.returnPct>=0?'pos':'neg')+'">'+f(x.returnPct)+'%</td><td>'+f(x.equity)+'</td><td>'+x.trades+'</td><td>'+f(x.winRate,1)+'%</td><td>'+f(x.profitFactor)+'</td><td>'+f(x.maxDrawdown)+'%</td></tr>').join('')+
     '</table></div>'+yearly+
     '<p class="muted">Catatan: bila posisi backtest masih terbuka, equity belum memasukkan PnL berjalan posisi itu. Backtest tidak mengubah simulasi live.</p>';
 }
@@ -933,6 +997,7 @@ setInterval(()=>{
   el('countdown').textContent=h+'j '+String(m).padStart(2,'0')+'m '+String(s).padStart(2,'0')+'d';
 },1000);
 
+initBacktestSymbol();
 renderTf();
 renderSettings();
 render();
