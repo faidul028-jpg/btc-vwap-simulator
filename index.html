@@ -4,38 +4,73 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BTC VWAP14 Simulator Pro — GitHub Pages</title>
+<meta name="theme-color" content="#0b1020">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
 <style>
+*{box-sizing:border-box}
 body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#0b1020;color:#f3f6ff;margin:0}
-.w{max-width:1180px;margin:auto;padding:20px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
-.card{background:#151e38;border:1px solid #2a3862;border-radius:16px;padding:16px;margin:12px 0}
-.v{font-size:27px;font-weight:800;overflow-wrap:anywhere}
+.w{max-width:1180px;margin:auto;padding:16px}
+header.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+header.top h1{font-size:26px;margin:4px 0}
+.badge{color:#8ff5cf;font-weight:700;font-size:13px;line-height:1.5}
+nav.tabs{position:sticky;top:0;z-index:20;display:flex;gap:8px;overflow-x:auto;padding:10px 2px;background:#0b1020f2;scrollbar-width:thin}
+nav.tabs button{white-space:nowrap;margin:0}
+nav.tabs button.active{background:#25d69a;color:#07130d}
+section.tab{display:none}section.tab.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.card{background:#151e38;border:1px solid #2a3862;border-radius:16px;padding:16px;margin:12px 0;min-width:0}
+.card h2{margin-top:0;font-size:20px}.card h3{margin:18px 0 8px}
+.v{font-size:26px;font-weight:800;overflow-wrap:anywhere}
 .muted{color:#9aa8c7}.pos{color:#25d69a}.neg{color:#ff5d73}
 button{padding:11px 14px;border-radius:10px;border:0;font-weight:700;cursor:pointer;margin:4px 6px 4px 0;background:#e8edff;color:#111a33}
-button.primary{background:#25d69a}button:disabled{opacity:.55;cursor:wait}
-.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:640px}
+button.primary{background:#25d69a}button.danger{background:#3a1620;color:#ffb3c0;border:1px solid #7a2b3d}
+button:disabled{opacity:.55;cursor:wait}
+.actions{display:flex;flex-wrap:wrap;gap:2px}
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;min-width:620px}
 td,th{padding:8px;border-bottom:1px solid #ffffff18;text-align:left;white-space:nowrap}
-.badge{color:#8ff5cf;font-weight:700;line-height:1.6}
-canvas{width:100%;height:430px;display:block}
-.tf button{padding:8px 11px}.tf button.active{background:#25d69a}
+canvas.chart{width:100%;height:430px;display:block}
+canvas.equity{width:100%;height:240px;display:block}
+.tf{display:flex;flex-wrap:wrap}.tf button{padding:8px 11px}.tf button.active{background:#25d69a}
 label{display:block;margin:10px 0}
 input,select{padding:9px;border-radius:8px;border:1px solid #3a4a78;background:#0e1730;color:white;max-width:100%}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
 .bigstatus{font-size:19px;line-height:1.5}
 .notice{border-color:#8a6d1f;background:#241d0d}
-@media(max-width:560px){.w{padding:12px}.v{font-size:23px}canvas{height:340px}}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.kv div{background:#0e1730;border:1px solid #2a3862;border-radius:12px;padding:12px;min-width:0}
+.kv b{display:block;font-size:19px;overflow-wrap:anywhere}
+progress{width:100%;height:18px}
+.filelabel{display:inline-block;padding:11px 14px;border-radius:10px;font-weight:700;cursor:pointer;margin:4px 6px 4px 0;background:#e8edff;color:#111a33}
+.filelabel input{display:none}
+@media(max-width:640px){.w{padding:10px}header.top h1{font-size:22px}.grid{grid-template-columns:1fr 1fr;gap:8px}.card{padding:13px;margin:9px 0}.v{font-size:20px}canvas.chart{height:330px}canvas.equity{height:210px}button{padding:10px 12px}}
+@media(max-width:380px){.grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <div class="w">
-<p class="badge">VERSI GITHUB PAGES • HANYA BERJALAN SAAT HALAMAN TERBUKA • SALDO TERPISAH DARI PC • BUKAN SALDO REAL • TANPA API KEY</p>
-<h1>BTC VWAP14 Simulator Pro</h1>
-<div class="card notice">
-<b>Penting:</b> versi ini mandiri dan terpisah dari studio-film-ai maupun simulator PC.
-Saldo, posisi, pengaturan, dan riwayat tersimpan di <b>localStorage browser ini</b>, jadi berbeda antar-HP/browser dan hilang jika data browser dibersihkan.
-Saat halaman ditutup tidak ada proses latar belakang/notifikasi real-time; ketika dibuka kembali, candle 4 jam yang terlewat diproses berurutan dari data Binance publik.
-</div>
+<header class="top"><div><p class="badge">VERSI GITHUB PAGES • HANYA BERJALAN SAAT HALAMAN TERBUKA • SALDO TERPISAH DARI PC</p><h1>BTC VWAP14 Simulator Pro</h1></div>
+<div class="actions"><button id="installBtn" onclick="installApp()">Install App</button></div></header>
+<div class="card notice"><b>Penting:</b> versi ini mandiri dan terpisah dari studio-film-ai maupun simulator PC.
+Saldo, posisi, pengaturan, dan riwayat tersimpan di <b>localStorage browser ini</b>, jadi berbeda antar-HP/browser dan hilang jika data browser dibersihkan (gunakan backup JSON di tab Pengaturan &amp; Data).
+Saat halaman ditutup tidak ada proses latar belakang; ketika dibuka kembali, candle 4 jam yang terlewat diproses berurutan dari data Binance publik.<br>
+<span class="muted">Bukan saldo real, tanpa API key, tidak mengirim order. Notifikasi browser hanya muncul saat halaman ini terbuka; notifikasi WhatsApp diatur terpisah oleh Muse, tool ini tidak mengirim WhatsApp sendiri.</span>
+<p class="muted" id="installHelp" hidden>Jika tombol Install tidak membuka prompt: di Chrome Android ketuk menu ⋮ lalu “Install aplikasi” / “Tambahkan ke Layar utama”. Di iPhone Safari: tombol Bagikan lalu “Tambah ke Layar Utama”. Install dari alamat lokal/Tailscale mungkin dibatasi browser; localhost dan GitHub Pages (HTTPS) paling didukung.</p></div>
 
+<nav class="tabs" aria-label="Bagian dashboard">
+<button data-tab="ringkasan" class="active" onclick="showTab('ringkasan')">Ringkasan</button>
+<button data-tab="chart" onclick="showTab('chart')">Chart</button>
+<button data-tab="jurnal" onclick="showTab('jurnal')">Jurnal &amp; Statistik</button>
+<button data-tab="backtest" onclick="showTab('backtest')">Backtest</button>
+<button data-tab="pengaturan" onclick="showTab('pengaturan')">Pengaturan &amp; Data</button>
+</nav>
+
+<section class="tab active" id="tab-ringkasan">
 <div class="grid">
 <div class="card">Harga BTC<div class="v" id="price">—</div><div class="muted" id="updated"></div></div>
 <div class="card">Equity simulasi<div class="v" id="equity">—</div><div class="muted" id="eqpct"></div></div>
@@ -43,22 +78,52 @@ Saat halaman ditutup tidak ada proses latar belakang/notifikasi real-time; ketik
 <div class="card">Skor setup<div class="v" id="score">—</div><div class="muted" id="decision"></div></div>
 <div class="card">Candle 4 jam berikutnya<div class="v" id="countdown">—</div><div class="muted" id="nextclose"></div></div>
 </div>
-
 <div class="card"><h2>Status sinyal</h2><p class="bigstatus" id="explanation">Memuat…</p>
-<button class="primary" onclick="manualEntry()">Tes entry sinyal terakhir</button>
+<div class="actions"><button class="primary" onclick="manualEntry()">Tes entry sinyal terakhir</button>
 <button id="pauseBtn" onclick="togglePause()">Jeda simulasi</button>
-<button onclick="requestNotify()">Aktifkan notifikasi browser</button>
-<button onclick="exportCsv()">Export trade CSV</button>
-<button onclick="resetSim()">Reset simulasi</button>
-<p class="muted">Entry otomatis hanya dari candle 4 jam yang close setelah simulasi dimulai. Jika halaman sempat ditutup, candle yang belum diproses akan dikejar saat halaman dibuka lagi, memakai harga open candle berikutnya. Pertama kali dimulai, tidak ada entry historis.</p></div>
-
-<div class="card"><h2>Chart candle live + VWAP14</h2><div class="tf" id="tfButtons"></div>
-<canvas id="chart" width="1100" height="430"></canvas><p class="muted" id="chartInfo">Memuat candle…</p>
-<p class="muted">Candle hijau naik, merah turun, garis biru VWAP14, garis kuning harga entry. Harga dan candle berjalan diperbarui tiap 1 detik; data candle dimuat ulang berkala. Mengganti TF chart tidak mengubah strategi: sinyal tetap daily + 4 jam.</p></div>
-
+<button onclick="requestNotify()">Aktifkan notifikasi browser</button></div>
+<p class="muted">Entry otomatis hanya dari candle 4 jam yang close setelah simulasi dimulai. Jika halaman sempat ditutup, candle yang belum diproses akan dikejar saat halaman dibuka lagi, memakai harga open candle berikutnya. Pertama kali dimulai, tidak ada entry historis. Notifikasi browser hanya saat halaman terbuka.</p></div>
 <div class="cols">
 <div class="card"><h2>Checklist</h2><div id="checks">Memuat…</div></div>
-<div class="card"><h2>Statistik</h2><div id="stats">Memuat…</div></div>
+<div class="card"><h2>Statistik ringkas</h2><div id="stats">Memuat…</div></div>
+</div>
+<div class="card"><h2>Log keputusan</h2><div id="logs"></div></div>
+</section>
+
+<section class="tab" id="tab-chart">
+<div class="card"><h2>Chart candle live + VWAP14</h2><div class="tf" id="tfButtons"></div>
+<canvas class="chart" id="chart" width="1100" height="430"></canvas><p class="muted" id="chartInfo">Memuat candle…</p>
+<p class="muted">Candle hijau naik, merah turun, garis biru VWAP14, garis kuning harga entry. Harga dan candle berjalan diperbarui tiap 1 detik; data candle dimuat ulang berkala. Mengganti TF chart tidak mengubah strategi: sinyal tetap daily + 4 jam.</p></div>
+</section>
+
+<section class="tab" id="tab-jurnal">
+<div class="card"><h2>Jurnal &amp; statistik</h2>
+<h3>Equity curve</h3><canvas class="equity" id="equityChart" width="1100" height="240"></canvas>
+<p class="muted" id="equityInfo">Memuat…</p>
+<div class="kv" id="journalCards"></div>
+<h3>PnL per bulan (WIB, trade selesai)</h3><div id="monthlyPnl"></div>
+<h3>Long vs Short</h3><div id="dirStats"></div>
+</div>
+<div class="card"><h2>Trade selesai</h2><div id="trades">Belum ada trade selesai.</div></div>
+</section>
+
+<section class="tab" id="tab-backtest">
+<div class="card"><h2>Backtest &amp; perbandingan strategi</h2>
+<p class="muted">Menguji 4 varian lama dari data Binance publik. Ini hanya perbandingan, tidak mengubah saldo/posisi/pengaturan simulasi live. Periode panjang mengambil data bertahap (pagination), jadi bisa memakan waktu.</p>
+<label>Periode <select id="backtestPeriod">
+<option value="166d">Sekitar 166 hari (1.000 candle 4 jam)</option>
+<option value="1y">1 tahun</option>
+<option value="3y">3 tahun</option>
+<option value="5y">5 tahun</option>
+</select></label>
+<button class="primary" id="backtestBtn" onclick="runBacktest()">Jalankan backtest</button>
+<div id="backtestStatus" class="muted"></div>
+<progress id="backtestProgress" max="100" value="0" hidden></progress>
+<div id="backtest"></div></div>
+</section>
+
+<section class="tab" id="tab-pengaturan">
+<div class="cols">
 <div class="card"><h2>Pengaturan</h2>
 <label>Ukuran posisi <select id="allocation"><option value="0.1">10%</option><option value="0.25">25%</option><option value="0.5">50%</option><option value="1">100%</option></select></label>
 <label>Skor minimum <select id="minScore"><option>2</option><option>3</option><option>4</option></select></label>
@@ -66,14 +131,23 @@ Saat halaman ditutup tidak ada proses latar belakang/notifikasi real-time; ketik
 <label><input id="longOnly" type="checkbox"> Long saja (tanpa short)</label>
 <button class="primary" onclick="saveSettings()">Simpan pengaturan</button>
 <p class="muted">Pengaturan berlaku untuk sinyal berikutnya dan tersimpan di browser ini.</p></div>
+<div class="card"><h2>Data &amp; backup</h2>
+<p class="muted">Backup JSON berisi saldo, posisi, riwayat, log, dan pengaturan. File backup versi PC dan GitHub Pages saling kompatibel. Import akan menimpa data saat ini setelah konfirmasi.</p>
+<div class="actions">
+<button onclick="exportBackup()">Export backup JSON</button>
+<label class="filelabel">Import backup JSON<input type="file" id="importFile" accept=".json,application/json" onchange="importBackupFile(this)"></label>
+<button onclick="exportCsv()">Export trade CSV</button>
 </div>
-
-<div class="card"><h2>Backtest cepat &amp; perbandingan strategi</h2>
-<p class="muted">Menguji sekitar 1.000 candle 4 jam terakhir dari Binance dengan 4 varian. Ini hanya perbandingan, tidak mengubah simulasi live.</p>
-<button id="backtestBtn" onclick="runBacktest()">Jalankan backtest</button><div id="backtest"></div></div>
-
-<div class="card"><h2>Trade selesai</h2><div id="trades">Belum ada trade selesai.</div></div>
-<div class="card"><h2>Log keputusan</h2><div id="logs"></div></div>
+<p class="muted" id="dataMsg"></p>
+<h3>Notifikasi &amp; aplikasi</h3>
+<div class="actions"><button onclick="requestNotify()">Aktifkan notifikasi browser</button>
+<button onclick="installApp()">Install App</button></div>
+<p class="muted">Notifikasi browser hanya saat halaman terbuka. Notifikasi WhatsApp diatur terpisah oleh Muse; tool ini tidak mengirim WhatsApp sendiri.</p>
+<h3>Reset</h3>
+<button class="danger" onclick="resetSim()">Reset simulasi</button>
+</div>
+</div>
+</section>
 </div>
 
 <script>
@@ -140,15 +214,19 @@ function sign(c){
   return c.close>c.vwap?1:-1;
 }
 function dailyFeatures(at,dailyRows=daily){
-  // Hanya daily yang sudah close sebelum waktu eksekusi; penting untuk catch-up/backtest historis.
-  const closed=dailyRows.filter(c=>c.closeTime<at);
-  if(closed.length<15)return null;
-  const d=closed[closed.length-1];
+  // Binary search: hanya daily yang sudah close sebelum waktu eksekusi (closeTime < at).
+  let lo=0,hi=dailyRows.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(dailyRows[mid].closeTime<at)lo=mid+1;else hi=mid;}
+  const n=lo;
+  if(n<15)return null;
+  const d=dailyRows[n-1];
   if(!d.vwap)return null;
   const bias=sign(d);
   const distance=Math.abs(d.close/d.vwap-1)*100;
-  const atr=closed.slice(-14).reduce((sum,c)=>sum+(c.high-c.low)/c.close*100,0)/14;
-  const ret7=(d.close/closed[closed.length-8].close-1)*100;
+  let atrSum=0;
+  for(let i=n-14;i<n;i++){const c=dailyRows[i];atrSum+=(c.high-c.low)/c.close*100;}
+  const atr=atrSum/14;
+  const ret7=(d.close/dailyRows[n-8].close-1)*100;
   return {candle:d,bias,distance,atr,ret7,ret7Aligned:ret7*bias};
 }
 function analyze(signal,prev,executionTime,dailyRows=daily,config=state.config){
@@ -314,6 +392,7 @@ function render(){
     state.trades.map(t=>'<tr><td>'+tm(t.exitTime)+'</td><td>'+(t.dir===1?'LONG':'SHORT')+'</td><td>'+f(t.entryPrice)+'</td><td>'+f(t.exitPrice)+'</td><td class="'+(t.pnl>=0?'pos':'neg')+'">'+f(t.pnl)+' USDT</td><td>'+esc(t.reason)+'</td></tr>').join('')+
     '</table></div>':'Belum ada trade selesai.';
   el('logs').innerHTML=state.logs.length?state.logs.map(x=>'<p><span class="muted">'+tm(x.time)+' WIB</span><br>'+esc(x.msg)+'</p>').join(''):'Belum ada log.';
+  renderJournal(state,eq);
   drawChart();
 }
 function notifyEvents(events){
@@ -471,7 +550,7 @@ function saveSettings(){
 }
 async function requestNotify(){
   if(!('Notification' in window)){alert('Browser ini tidak mendukung notifikasi.');return;}
-  alert('Izin notifikasi: '+await Notification.requestPermission());
+  alert('Izin notifikasi: '+await Notification.requestPermission()+'. Notifikasi browser hanya muncul saat halaman ini terbuka.');
 }
 function exportCsv(){
   const rows=[['exit_time_utc','direction','entry_time_utc','entry_price','exit_price','pnl_usdt','pnl_pct','score','reason']];
@@ -486,6 +565,36 @@ function exportCsv(){
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
+function exportBackup(){
+  const blob=new Blob([JSON.stringify(backupWrapper(state),null,2)],{type:'application/json'});
+  downloadBlob(blob,'btc-vwap-backup-'+new Date().toISOString().slice(0,10)+'.json');
+  el('dataMsg').textContent='Backup JSON diexport. Simpan file ini untuk memindahkan data ke perangkat/versi lain.';
+}
+async function importBackupFile(input){
+  const file=input.files&&input.files[0];
+  input.value='';
+  if(!file)return;
+  try{
+    const text=await file.text();
+    let parsed;
+    try{parsed=JSON.parse(text);}catch(e){throw new Error('File bukan JSON yang valid.');}
+    const imported=validateBackupState(parsed);
+    const summary='Import backup ini akan MENIMPA data saat ini di browser ini.\n\n'+
+      'Equity backup: '+f(imported.equity)+' USDT\nTrade selesai: '+imported.trades.length+
+      '\nPosisi: '+(imported.position?(imported.position.dir===1?'LONG':'SHORT')+' @ '+f(imported.position.entryPrice):'tidak ada')+
+      '\n\nLanjutkan?';
+    if(!confirm(summary)){el('dataMsg').textContent='Import dibatalkan; data saat ini tidak berubah.';return;}
+    state=imported;
+    log('Data diimport dari backup JSON.');
+    saveState();renderSettings();recomputeAnalysis();render();
+    el('dataMsg').textContent='Import berhasil. Saldo, posisi, riwayat, dan pengaturan sekarang berasal dari file backup.';
+    alert('Import backup berhasil.');
+  }catch(e){
+    el('dataMsg').textContent='Import gagal: '+(e.message||e);
+    alert('Import gagal: '+(e.message||e)+'\nData saat ini tidak berubah.');
+  }
+}
 function resetSim(){
   if(!confirm('Reset saldo, posisi, trade, dan log simulasi GitHub Pages di browser ini?'))return;
   const initial=state.initial,allocation=state.allocation,cfg={...state.config};
@@ -495,51 +604,326 @@ function resetSim(){
   saveState();renderSettings();
   refresh();
 }
+const BACKTEST_PERIODS={
+  '166d':{label:'Sekitar 166 hari',h4:1000},
+  '1y':{label:'1 tahun',h4:2196},
+  '3y':{label:'3 tahun',h4:6576},
+  '5y':{label:'5 tahun',h4:10956}
+};
+async function fetchKlinesPaginated(interval,totalNeeded,onProgress){
+  // Ambil mundur bertahap, maks 1000 candle per request.
+  const byOpen=new Map();
+  let endTime=null;
+  while(byOpen.size<totalNeeded){
+    const limit=Math.min(1000,totalNeeded-byOpen.size);
+    let path='/klines?symbol=BTCUSDT&interval='+encodeURIComponent(interval)+'&limit='+limit;
+    if(endTime!==null)path+='&endTime='+endTime;
+    const rows=await fetchJson(path);
+    if(!Array.isArray(rows)||!rows.length)break;
+    rows.forEach(r=>byOpen.set(+r[0],r));
+    const earliest=Math.min(...rows.map(r=>+r[0]));
+    if(onProgress)onProgress(byOpen.size,totalNeeded);
+    if(rows.length<limit)break;
+    const nextEnd=earliest-1;
+    if(endTime!==null&&nextEnd>=endTime)break;
+    endTime=nextEnd;
+  }
+  return [...byOpen.values()].sort((a,b)=>+a[0]-+b[0]);
+}
+function runBacktestVariant(h4Rows,dailyRows,cfg,collectYearly){
+  let equity=state.initial,peak=equity,maxdd=0,pos=null;
+  const trades=[],exits=[];
+  const now=Date.now();
+  for(let i=1;i<h4Rows.length-1;i++){
+    const signal=h4Rows[i],prev=h4Rows[i-1],nxt=h4Rows[i+1];
+    if(signal.closeTime>=now)continue;
+    const a=analyze(signal,prev,signal.closeTime+1,dailyRows,cfg);
+    if(!a)continue;
+    if(pos){
+      if(sign(signal)===-pos.dir||a.bias===-pos.dir){
+        const pnl=pos.dir*(nxt.open/pos.entry-1)*pos.notional-pos.notional*FEE;
+        equity+=pnl;trades.push(pnl);
+        if(collectYearly)exits.push({time:nxt.openTime,pnl,equityAfter:equity});
+        pos=null;
+      }
+    }else if(a.valid){
+      const notional=equity*state.allocation;
+      equity-=notional*FEE;
+      pos={dir:a.bias,entry:nxt.open,notional};
+    }
+    peak=Math.max(peak,equity);
+    maxdd=Math.min(maxdd,(equity/peak-1)*100);
+  }
+  const wins=trades.filter(x=>x>0).length;
+  const result={returnPct:(equity/state.initial-1)*100,equity,trades:trades.length,
+    winRate:trades.length?wins/trades.length*100:0,maxDrawdown:maxdd,open:!!pos};
+  let yearly=[];
+  if(collectYearly){
+    const byYear={};let equityBeforeYear=state.initial,lastYear=null;
+    exits.forEach(e=>{
+      const year=wibParts(e.time).year;
+      if(year!==lastYear){equityBeforeYear=lastYear===null?state.initial:byYear[lastYear].endEquity;lastYear=year;}
+      if(!byYear[year])byYear[year]={year,trades:0,wins:0,pnl:0,startEquity:equityBeforeYear,endEquity:equityBeforeYear};
+      byYear[year].trades++;if(e.pnl>0)byYear[year].wins++;
+      byYear[year].pnl+=e.pnl;byYear[year].endEquity=e.equityAfter;
+    });
+    yearly=Object.values(byYear).sort((a,b)=>a.year<b.year?-1:1).map(y=>({
+      year:y.year,trades:y.trades,winRate:y.trades?y.wins/y.trades*100:0,pnl:y.pnl,
+      returnPct:y.startEquity?y.pnl/y.startEquity*100:0,endEquity:y.endEquity}));
+  }
+  return {result,yearly};
+}
 async function runBacktest(){
-  const btn=el('backtestBtn');
-  btn.disabled=true;
-  el('backtest').innerHTML='Menjalankan backtest…';
+  const btn=el('backtestBtn'),status=el('backtestStatus'),prog=el('backtestProgress');
+  const periodKey=el('backtestPeriod').value;
+  const period=BACKTEST_PERIODS[periodKey]||BACKTEST_PERIODS['166d'];
+  btn.disabled=true;prog.hidden=false;prog.value=0;
+  el('backtest').innerHTML='';
+  const setStatus=(txt,pct)=>{status.textContent=txt;if(pct!==undefined)prog.value=pct;};
   try{
-    const dailyRows=parse(await fetchJson('/klines?symbol=BTCUSDT&interval=1d&limit=500'));
-    const h4Rows=parse(await fetchJson('/klines?symbol=BTCUSDT&interval=4h&limit=1000'));
+    // Tambah warmup agar VWAP14 candle pertama periode tetap benar.
+    const h4Needed=period.h4+30;
+    const dailyNeeded=Math.ceil(period.h4/6)+60;
+    setStatus('Mengambil data daily…',2);
+    const dailyRaw=await fetchKlinesPaginated('1d',dailyNeeded,(done,total)=>
+      setStatus('Mengambil data daily: '+done.toLocaleString('id-ID')+' / '+total.toLocaleString('id-ID')+' candle…',2+done/total*18));
+    setStatus('Mengambil data 4 jam…',20);
+    const h4Raw=await fetchKlinesPaginated('4h',h4Needed,(done,total)=>
+      setStatus('Mengambil data 4 jam: '+done.toLocaleString('id-ID')+' / '+total.toLocaleString('id-ID')+' candle…',20+done/total*65));
+    const dailyRows=parse(dailyRaw);
+    const h4All=parse(h4Raw);
+    const h4Rows=h4All.slice(-period.h4);
+    if(h4Rows.length<50||dailyRows.length<30)throw new Error('Data Binance yang diterima terlalu sedikit.');
     const variants=[
       ['Pengaturan sekarang',{...state.config}],
       ['Skor 4/4',{...state.config,minScore:4}],
       ['Long saja',{...state.config,longOnly:true}],
       ['Long+Short skor 3',{...state.config,longOnly:false,minScore:3}]
     ];
-    const results=variants.map(([name,cfg])=>{
-      let equity=state.initial,peak=equity,maxdd=0,pos=null;
-      const trades=[];
-      for(let i=1;i<h4Rows.length-1;i++){
-        const signal=h4Rows[i],prev=h4Rows[i-1],nxt=h4Rows[i+1];
-        if(signal.closeTime>=Date.now())continue;
-        const a=analyze(signal,prev,signal.closeTime+1,dailyRows,cfg);
-        if(!a)continue;
-        if(pos){
-          if(sign(signal)===-pos.dir||a.bias===-pos.dir){
-            const pnl=pos.dir*(nxt.open/pos.entry-1)*pos.notional-pos.notional*FEE;
-            equity+=pnl;trades.push(pnl);pos=null;
-          }
-        }else if(a.valid){
-          const notional=equity*state.allocation;
-          equity-=notional*FEE;
-          pos={dir:a.bias,entry:nxt.open,notional};
-        }
-        peak=Math.max(peak,equity);
-        maxdd=Math.min(maxdd,(equity/peak-1)*100);
-      }
-      const wins=trades.filter(x=>x>0).length;
-      return {name,returnPct:(equity/state.initial-1)*100,equity,trades:trades.length,
-        winRate:trades.length?wins/trades.length*100:0,maxDrawdown:maxdd,open:!!pos};
-    });
-    el('backtest').innerHTML='<p class="muted">'+h4Rows.length+' candle • '+tm(h4Rows[0].openTime)+' sampai '+tm(h4Rows[h4Rows.length-1].closeTime)+' WIB</p>'+
-      '<div class="tablewrap"><table><tr><th>Strategi</th><th>Return</th><th>Equity</th><th>Trade</th><th>Win rate</th><th>Max DD</th></tr>'+
-      results.map(x=>'<tr><td>'+esc(x.name)+(x.open?' (posisi terbuka)':'')+'</td><td class="'+(x.returnPct>=0?'pos':'neg')+'">'+f(x.returnPct)+'%</td><td>'+f(x.equity)+'</td><td>'+x.trades+'</td><td>'+f(x.winRate,1)+'%</td><td>'+f(x.maxDrawdown)+'%</td></tr>').join('')+
-      '</table></div><p class="muted">Catatan: bila posisi backtest masih terbuka, equity belum memasukkan PnL berjalan posisi itu, sama seperti versi PC.</p>';
+    const results=[];let yearly=[];
+    for(let i=0;i<variants.length;i++){
+      const [name,cfg]=variants[i];
+      setStatus('Menghitung varian '+(i+1)+' dari 4: '+name+'…',85+i*3);
+      await new Promise(r=>setTimeout(r,10));
+      const out=runBacktestVariant(h4Rows,dailyRows,cfg,i===0);
+      results.push({name,...out.result});
+      if(i===0)yearly=out.yearly;
+    }
+    setStatus('Backtest selesai.',100);
+    el('backtest').innerHTML=renderBacktestResult({
+      periodLabel:period.label,candles:h4Rows.length,
+      from:h4Rows[0].openTime,to:h4Rows[h4Rows.length-1].closeTime,results,yearly});
   }catch(e){
+    setStatus('Backtest gagal.',0);
     el('backtest').innerHTML='<p class="neg">Backtest gagal: '+esc(e.message||e)+'</p>';
   }finally{btn.disabled=false;}
+}
+
+
+function showTab(name){
+  document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('active',s.id==='tab-'+name));
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
+  try{localStorage.setItem('btcVwapTab',name);}catch(e){}
+  if(name==='chart'&&typeof drawChart==='function')drawChart();
+  if(name==='jurnal'&&typeof drawEquityChart==='function')drawEquityChart();
+}
+let deferredInstallPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstallPrompt=e;});
+window.addEventListener('appinstalled',()=>{deferredInstallPrompt=null;const h=document.getElementById('installHelp');if(h)h.textContent='Aplikasi sudah terpasang.';});
+async function installApp(){
+  if(deferredInstallPrompt){
+    deferredInstallPrompt.prompt();
+    try{await deferredInstallPrompt.userChoice;}catch(e){}
+    deferredInstallPrompt=null;
+    return;
+  }
+  const h=document.getElementById('installHelp');
+  if(h){h.hidden=false;h.scrollIntoView({behavior:'smooth',block:'nearest'});}
+  else alert('Gunakan menu browser: Install aplikasi / Tambahkan ke Layar utama.');
+}
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
+}
+const wibParts=t=>{
+  const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit'}).formatToParts(new Date(t));
+  const get=k=>p.find(x=>x.type===k).value;
+  return {year:get('year'),month:get('month')};
+};
+function journalStats(st,equityNowValue){
+  const chrono=[...(st.trades||[])].sort((a,b)=>a.exitTime-b.exitTime);
+  const wins=chrono.filter(t=>t.pnl>0),losses=chrono.filter(t=>t.pnl<=0);
+  const avg=a=>a.length?a.reduce((s,t)=>s+t.pnl,0)/a.length:0;
+  const best=chrono.length?chrono.reduce((a,t)=>t.pnl>a.pnl?t:a,chrono[0]):null;
+  const worst=chrono.length?chrono.reduce((a,t)=>t.pnl<a.pnl?t:a,chrono[0]):null;
+  let curType=0,curLen=0,maxWin=0,maxLoss=0,runType=0,runLen=0;
+  chrono.forEach(t=>{
+    const ty=t.pnl>0?1:-1;
+    if(ty===runType)runLen++;else{runType=ty;runLen=1;}
+    if(ty===1)maxWin=Math.max(maxWin,runLen);else maxLoss=Math.max(maxLoss,runLen);
+  });
+  curType=runType;curLen=runLen;
+  const monthly={};
+  chrono.forEach(t=>{
+    const {year,month}=wibParts(t.exitTime),key=year+'-'+month;
+    if(!monthly[key])monthly[key]={month:key,trades:0,wins:0,pnl:0};
+    monthly[key].trades++;if(t.pnl>0)monthly[key].wins++;monthly[key].pnl+=t.pnl;
+  });
+  const dirStats=[1,-1].map(dir=>{
+    const rows=chrono.filter(t=>t.dir===dir),w=rows.filter(t=>t.pnl>0);
+    const gw=w.reduce((s,t)=>s+t.pnl,0),gl=Math.abs(rows.filter(t=>t.pnl<=0).reduce((s,t)=>s+t.pnl,0));
+    return {dir,trades:rows.length,wins:w.length,winRate:rows.length?w.length/rows.length*100:0,
+      pnl:rows.reduce((s,t)=>s+t.pnl,0),profitFactor:gl?gw/gl:(gw?999:0)};
+  });
+  let eq=st.initial;
+  const points=[{time:st.startedAt||(chrono.length?chrono[0].entryTime:Date.now()),equity:eq,label:'Mulai'}];
+  chrono.forEach(t=>{eq+=t.pnl;points.push({time:t.exitTime,equity:eq,label:'Exit'});});
+  // Equity sekarang dapat berbeda dari initial+PnL selesai karena fee entry posisi terbuka & PnL berjalan.
+  points.push({time:Date.now(),equity:equityNowValue,label:'Sekarang'});
+  return {chrono,wins:wins.length,losses:losses.length,avgWin:avg(wins),avgLoss:avg(losses),
+    best,worst,curType,curLen,maxWin,maxLoss,monthly:Object.values(monthly).sort((a,b)=>a.month<b.month?-1:1),
+    dirStats,points};
+}
+let lastJournal=null;
+function renderJournal(st,equityNowValue){
+  const j=journalStats(st,equityNowValue);lastJournal=j;
+  const streakTxt=j.chrono.length?((j.curType===1?'Menang ':'Kalah ')+j.curLen+' beruntun'):'—';
+  const cards=[
+    ['Rata-rata menang',j.wins?f(j.avgWin)+' USDT':'—'],
+    ['Rata-rata kalah',j.losses?f(j.avgLoss)+' USDT':'—'],
+    ['Trade terbaik',j.best?f(j.best.pnl)+' USDT ('+(j.best.dir===1?'LONG':'SHORT')+')':'—'],
+    ['Trade terburuk',j.worst?f(j.worst.pnl)+' USDT ('+(j.worst.dir===1?'LONG':'SHORT')+')':'—'],
+    ['Streak saat ini',streakTxt],
+    ['Streak terpanjang','Menang '+j.maxWin+' • Kalah '+j.maxLoss]
+  ];
+  document.getElementById('journalCards').innerHTML=cards.map(([k,v])=>'<div><span class="muted">'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('');
+  document.getElementById('monthlyPnl').innerHTML=j.monthly.length?
+    '<div class="tablewrap"><table><tr><th>Bulan</th><th>Trade</th><th>Menang</th><th>PnL</th></tr>'+
+    j.monthly.map(m=>'<tr><td>'+m.month+'</td><td>'+m.trades+'</td><td>'+m.wins+'</td><td class="'+(m.pnl>=0?'pos':'neg')+'">'+f(m.pnl)+' USDT</td></tr>').join('')+'</table></div>'
+    :'<p class="muted">Belum ada trade selesai, jadi belum ada PnL bulanan.</p>';
+  document.getElementById('dirStats').innerHTML='<div class="tablewrap"><table><tr><th>Arah</th><th>Trade</th><th>Win rate</th><th>PnL</th><th>Profit factor</th></tr>'+
+    j.dirStats.map(d=>'<tr><td>'+(d.dir===1?'LONG':'SHORT')+'</td><td>'+d.trades+'</td><td>'+f(d.winRate,1)+'%</td><td class="'+(d.pnl>=0?'pos':'neg')+'">'+f(d.pnl)+' USDT</td><td>'+f(d.profitFactor)+'</td></tr>').join('')+'</table></div>';
+  document.getElementById('equityInfo').textContent=j.chrono.length?
+    'Modal awal '+f(st.initial)+' USDT • equity sekarang '+f(equityNowValue)+' USDT • '+j.chrono.length+' trade selesai. Titik terakhir memakai equity sekarang (termasuk PnL berjalan posisi terbuka bila ada).'
+    :'Belum ada trade selesai. Garis menunjukkan modal awal ke equity sekarang.';
+  drawEquityChart();
+}
+function drawEquityChart(){
+  const c=document.getElementById('equityChart');
+  if(!c||!lastJournal)return;
+  const cssW=c.clientWidth||1100,cssH=c.clientHeight||240;
+  if(cssW<10)return;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const tw=Math.round(cssW*dpr),th=Math.round(cssH*dpr);
+  if(c.width!==tw||c.height!==th){c.width=tw;c.height=th;}
+  const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,cssW,cssH);
+  const pts=lastJournal.points;
+  const vals=pts.map(p=>p.equity);
+  let min=Math.min(...vals),max=Math.max(...vals);
+  if(min===max){min-=1;max+=1;}
+  const pad=(max-min)*0.12;min-=pad;max+=pad;
+  const left=70,right=cssW-16,top=16,bottom=cssH-30;
+  const t0=pts[0].time,t1=Math.max(pts[pts.length-1].time,t0+1);
+  const px=t=>left+(t-t0)/(t1-t0)*(right-left);
+  const py=v=>top+(max-v)*(bottom-top)/(max-min);
+  x.font='12px system-ui';
+  for(let i=0;i<5;i++){
+    const v=max-(max-min)*i/4,y=py(v);
+    x.strokeStyle='#ffffff1c';x.beginPath();x.moveTo(left,y);x.lineTo(right,y);x.stroke();
+    x.fillStyle='#9aa8c7';x.fillText(f(v,0),4,y+4);
+  }
+  const initial=pts[0].equity;
+  if(initial>=min&&initial<=max){
+    x.strokeStyle='#ffd16688';x.setLineDash([6,5]);x.beginPath();x.moveTo(left,py(initial));x.lineTo(right,py(initial));x.stroke();x.setLineDash([]);
+  }
+  x.strokeStyle='#25d69a';x.lineWidth=2.6;x.beginPath();
+  pts.forEach((p,i)=>i?x.lineTo(px(p.time),py(p.equity)):x.moveTo(px(p.time),py(p.equity)));
+  x.stroke();
+  x.fillStyle='#25d69a';
+  pts.forEach(p=>{x.beginPath();x.arc(px(p.time),py(p.equity),3,0,Math.PI*2);x.fill();});
+  x.fillStyle='#f3f6ff';
+  x.fillText(tm(pts[0].time)+' WIB',left,cssH-8);
+  const lastTxt=tm(pts[pts.length-1].time)+' WIB • '+f(pts[pts.length-1].equity)+' USDT';
+  x.fillText(lastTxt,Math.max(left,right-x.measureText(lastTxt).width),cssH-8);
+}
+function isFiniteNumber(v){return typeof v==='number'&&Number.isFinite(v);}
+function validateBackupState(raw){
+  let obj=raw;
+  if(obj&&typeof obj==='object'&&obj.state&&typeof obj.state==='object'){
+    if(obj.app&&obj.app!=='btc-vwap14-simulator')throw new Error('File ini bukan backup BTC VWAP14 Simulator (app tidak cocok).');
+    obj=obj.state;
+  }
+  if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new Error('Isi backup bukan objek state yang valid.');
+  const reqNum=(k,cond,msg)=>{if(!isFiniteNumber(obj[k])||!cond(obj[k]))throw new Error('Field "'+k+'" tidak valid: '+msg);return obj[k];};
+  const initial=reqNum('initial',v=>v>0,'harus angka > 0');
+  const equity=reqNum('equity',()=>true,'harus angka');
+  const peak=isFiniteNumber(obj.peak)?obj.peak:Math.max(initial,equity);
+  const allocation=isFiniteNumber(obj.allocation)?obj.allocation:1;
+  if(allocation<=0||allocation>1)throw new Error('Field "allocation" harus > 0 dan ≤ 1.');
+  if(!Array.isArray(obj.trades))throw new Error('Field "trades" harus berupa daftar.');
+  if(obj.trades.length>10000)throw new Error('Daftar trades terlalu besar.');
+  const trades=obj.trades.map((t,i)=>{
+    if(!t||typeof t!=='object')throw new Error('Trade ke-'+(i+1)+' bukan objek.');
+    if(t.dir!==1&&t.dir!==-1)throw new Error('Trade ke-'+(i+1)+' arahnya tidak valid.');
+    ['entryTime','entryPrice','exitTime','exitPrice','pnl'].forEach(k=>{
+      if(!isFiniteNumber(t[k]))throw new Error('Trade ke-'+(i+1)+' field "'+k+'" harus angka.');
+    });
+    if(t.entryPrice<=0||t.exitPrice<=0)throw new Error('Trade ke-'+(i+1)+' harga harus > 0.');
+    return {dir:t.dir,entryTime:t.entryTime,entryPrice:t.entryPrice,exitTime:t.exitTime,exitPrice:t.exitPrice,
+      pnl:t.pnl,pnlPct:isFiniteNumber(t.pnlPct)?t.pnlPct:0,score:isFiniteNumber(t.score)?t.score:0,
+      reason:typeof t.reason==='string'?t.reason.slice(0,200):''};
+  });
+  const logsIn=Array.isArray(obj.logs)?obj.logs:[];
+  const logs=logsIn.slice(0,200).map((l,i)=>{
+    if(!l||typeof l!=='object'||!isFiniteNumber(l.time)||typeof l.msg!=='string')
+      throw new Error('Log ke-'+(i+1)+' tidak valid.');
+    return {time:l.time,msg:l.msg.slice(0,500)};
+  });
+  let position=null;
+  if(obj.position!==null&&obj.position!==undefined){
+    const p=obj.position;
+    if(!p||typeof p!=='object')throw new Error('Field "position" tidak valid.');
+    if(p.dir!==1&&p.dir!==-1)throw new Error('Arah posisi tidak valid.');
+    ['entryPrice','entryTime','notional'].forEach(k=>{
+      if(!isFiniteNumber(p[k])||p[k]<=0)throw new Error('Posisi field "'+k+'" harus angka > 0.');
+    });
+    position={dir:p.dir,entryPrice:p.entryPrice,entryTime:p.entryTime,notional:p.notional,
+      score:isFiniteNumber(p.score)?p.score:0,entryFee:isFiniteNumber(p.entryFee)?p.entryFee:0,manual:!!p.manual};
+  }
+  const cfgIn=(obj.config&&typeof obj.config==='object')?obj.config:{};
+  const config={
+    minScore:isFiniteNumber(cfgIn.minScore)?Math.min(4,Math.max(0,Math.round(cfgIn.minScore))):3,
+    maxDistance:isFiniteNumber(cfgIn.maxDistance)?Math.min(10,Math.max(0.1,cfgIn.maxDistance)):2,
+    longOnly:!!cfgIn.longOnly,paused:!!cfgIn.paused
+  };
+  if(obj.lastProcessedClose!==null&&obj.lastProcessedClose!==undefined&&!isFiniteNumber(obj.lastProcessedClose))
+    throw new Error('Field "lastProcessedClose" harus angka atau null.');
+  return {initial,equity,peak,allocation,position,trades,logs,
+    lastProcessedClose:isFiniteNumber(obj.lastProcessedClose)?obj.lastProcessedClose:null,
+    startedAt:isFiniteNumber(obj.startedAt)?obj.startedAt:Date.now(),
+    market:(obj.market&&typeof obj.market==='object'&&!Array.isArray(obj.market))?obj.market:{},
+    config};
+}
+function backupWrapper(st){
+  return {app:'btc-vwap14-simulator',version:3,exportedAt:new Date().toISOString(),state:st};
+}
+function downloadBlob(blob,name){
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function renderBacktestResult(d){
+  const yearly=(d.yearly&&d.yearly.length)?
+    '<h3>Rincian per tahun — Pengaturan sekarang (PnL trade selesai, WIB)</h3>'+
+    '<div class="tablewrap"><table><tr><th>Tahun</th><th>Trade</th><th>Win rate</th><th>PnL</th><th>Return thd equity awal tahun</th><th>Equity akhir tahun*</th></tr>'+
+    d.yearly.map(y=>'<tr><td>'+y.year+'</td><td>'+y.trades+'</td><td>'+f(y.winRate,1)+'%</td><td class="'+(y.pnl>=0?'pos':'neg')+'">'+f(y.pnl)+' USDT</td><td class="'+(y.returnPct>=0?'pos':'neg')+'">'+f(y.returnPct)+'%</td><td>'+f(y.endEquity)+' USDT</td></tr>').join('')+
+    '</table></div><p class="muted">*Equity akhir tahun setelah trade selesai terakhir tahun itu; fee entry posisi yang masih terbuka dan PnL berjalan tidak dimasukkan.</p>'
+    :'<p class="muted">Tidak ada trade selesai pada varian Pengaturan sekarang untuk dirinci per tahun.</p>';
+  return '<p class="muted">'+esc(d.periodLabel||'')+' • '+d.candles.toLocaleString('id-ID')+' candle 4 jam • '+tm(d.from)+' sampai '+tm(d.to)+' WIB</p>'+
+    '<div class="tablewrap"><table><tr><th>Strategi</th><th>Return</th><th>Equity</th><th>Trade</th><th>Win rate</th><th>Max DD</th></tr>'+
+    d.results.map(x=>'<tr><td>'+esc(x.name)+(x.open?' (posisi terbuka)':'')+'</td><td class="'+(x.returnPct>=0?'pos':'neg')+'">'+f(x.returnPct)+'%</td><td>'+f(x.equity)+'</td><td>'+x.trades+'</td><td>'+f(x.winRate,1)+'%</td><td>'+f(x.maxDrawdown)+'%</td></tr>').join('')+
+    '</table></div>'+yearly+
+    '<p class="muted">Catatan: bila posisi backtest masih terbuka, equity belum memasukkan PnL berjalan posisi itu. Backtest tidak mengubah simulasi live.</p>';
 }
 
 setInterval(()=>{
@@ -558,7 +942,8 @@ setInterval(liveTick,1000);
 setInterval(refresh,15000);
 setInterval(loadCandles,15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadCandles();liveTick();}});
-window.addEventListener('resize',drawChart);
+window.addEventListener('resize',()=>{drawChart();drawEquityChart();});
+try{const savedTab=localStorage.getItem('btcVwapTab');if(savedTab&&document.getElementById('tab-'+savedTab))showTab(savedTab);}catch(e){}
 </script>
 </body>
 </html>
