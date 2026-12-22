@@ -312,7 +312,7 @@ if(!TF.some(([v])=>v===chartInterval))chartInterval='4h';
 let chartCandles=[],chartAllCandles=[],refreshing=false,loadingCandles=false,lastRefreshAt=0;
 const COINS=[['BTCUSDT','BTC'],['ETHUSDT','ETH'],['SOLUSDT','SOL'],['BNBUSDT','BNB'],['XRPUSDT','XRP']];
 const CHART_SYMBOL_KEY='btcVwapChartSymbol';
-let chartSymbol='BTCUSDT';
+let chartSymbol='BTCUSDT';let chartVP=null;
 try{chartSymbol=localStorage.getItem(CHART_SYMBOL_KEY)||'BTCUSDT';}catch(e){}
 if(!COINS.some(c=>c[0]===chartSymbol))chartSymbol='BTCUSDT';
 let chartPrice=null,chartLoadToken=0;
@@ -628,6 +628,7 @@ function drawChart(){
   const vals=[];
   rows.forEach(r=>vals.push(r.high,r.low,r.vwap));
   if(chartSymbol==='BTCUSDT'&&state.position)vals.push(state.position.entryPrice);
+  if(chartVP)vals.push(chartVP.poc);
   let min=Math.min(...vals),max=Math.max(...vals);
   const pad=(max-min)*0.07||1;min-=pad;max+=pad;
   const left=62,right=cssW-18,top=14,bottom=cssH-34;
@@ -651,6 +652,18 @@ function drawChart(){
   x.strokeStyle='#4da3ff';x.lineWidth=2.4;x.beginPath();
   rows.forEach((r,i)=>i?x.lineTo(px(i),py(r.vwap)):x.moveTo(px(i),py(r.vwap)));
   x.stroke();
+  if(chartVP){
+    const vpLines=[[chartVP.poc,'#ff9f43','POC30 ',[]],[chartVP.vah,'#b388ff','VAH ',[4,5]],[chartVP.val,'#b388ff','VAL ',[4,5]]];
+    vpLines.forEach(([v,col,label,dash])=>{
+      if(v<min||v>max)return;
+      x.strokeStyle=col;x.lineWidth=label.startsWith('POC')?2.2:1.4;x.setLineDash(dash);
+      x.beginPath();x.moveTo(left,py(v));x.lineTo(right,py(v));x.stroke();x.setLineDash([]);
+      x.fillStyle=col;x.font='bold 12px system-ui';
+      const txt=label+fmtPrice(v,chartSymbol);
+      x.fillText(txt,right-x.measureText(txt).width-4,py(v)-5);
+      x.font='12px system-ui';
+    });
+  }
   if(chartSymbol==='BTCUSDT'&&state.position){
     x.strokeStyle='#ffd166';x.setLineDash([7,5]);x.beginPath();
     x.moveTo(left,py(state.position.entryPrice));x.lineTo(right,py(state.position.entryPrice));x.stroke();x.setLineDash([]);
@@ -658,7 +671,7 @@ function drawChart(){
   const last=rows[rows.length-1];
   x.fillStyle='#f3f6ff';
   drawRsiChart();
-  x.fillText('O '+fmtPrice(last.open,chartSymbol)+'  H '+fmtPrice(last.high,chartSymbol)+'  L '+fmtPrice(last.low,chartSymbol)+'  C '+fmtPrice(last.close,chartSymbol)+'  VWAP '+fmtPrice(last.vwap,chartSymbol),left,cssH-10);
+  x.fillText('O '+fmtPrice(last.open,chartSymbol)+'  H '+fmtPrice(last.high,chartSymbol)+'  L '+fmtPrice(last.low,chartSymbol)+'  C '+fmtPrice(last.close,chartSymbol)+'  VWAP '+fmtPrice(last.vwap,chartSymbol)+(chartVP?'  POC30 '+fmtPrice(chartVP.poc,chartSymbol):''),left,cssH-10);
 }
 function drawRsiChart(){
   const c=el('rsiChart');if(!c)return;
@@ -698,6 +711,10 @@ async function loadCandles(){
   try{
     const rows=parse(await fetchJson('/klines?symbol='+encodeURIComponent(symbol)+'&interval='+encodeURIComponent(interval)+'&limit=500'));
     if(token!==chartLoadToken||symbol!==chartSymbol)return;
+    try{
+      const h4=interval==='4h'?rows:parse(await fetchJson('/klines?symbol='+encodeURIComponent(symbol)+'&interval=4h&limit=220'));
+      if(token===chartLoadToken&&symbol===chartSymbol)chartVP=volumeProfile30(h4.filter(c=>c.closeTime<Date.now()));
+    }catch(e){}
     chartAllCandles=rows;
     chartCandles=rows.slice(-140);
     const last=chartCandles[chartCandles.length-1];
@@ -717,7 +734,7 @@ async function setChartSymbol(symbol,scrollToChart=false){
   if(!COINS.some(c=>c[0]===symbol))return;
   chartSymbol=symbol;chartPrice=monitorPrices[symbol]?monitorPrices[symbol].price:null;
   try{localStorage.setItem(CHART_SYMBOL_KEY,symbol);}catch(e){}
-  chartCandles=[];chartAllCandles=[];renderCoinButtons();renderMonitor();drawChart();
+  chartCandles=[];chartAllCandles=[];chartVP=null;renderCoinButtons();renderMonitor();drawChart();
   if(scrollToChart){const card=el('chartCard');if(card)card.scrollIntoView({behavior:'smooth',block:'start'});}
   await Promise.allSettled([loadCandles(),liveTick()]);
 }
