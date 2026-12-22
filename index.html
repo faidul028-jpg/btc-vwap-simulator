@@ -191,8 +191,10 @@ Saat halaman ditutup tidak ada proses latar belakang; ketika dibuka kembali, can
 <canvas class="chart" id="chart" width="1100" height="430"></canvas>
 <div class="rsi-legend"><b>RSI</b><span style="color:#ff5d9e">RSI14 <b id="rsi14Val">—</b></span><span style="color:#ffd166">RSI30 <b id="rsi30Val">—</b></span><span style="color:#b388ff">RSI70 <b id="rsi70Val">—</b></span><span class="muted">garis 30 / 50 / 70</span></div>
 <canvas class="rsi-chart" id="rsiChart" width="1100" height="170"></canvas>
+<div class="rsi-legend"><b>ATR14 %</b><span style="color:#25d69a">sekarang <b id="atrVal">—</b></span><span class="muted">di bawah 1% diam • 1–2% wilayah terbaik • di atas 2% banjir, perkecil entry</span></div>
+<canvas class="rsi-chart" id="atrChart" width="1100" height="140"></canvas>
 <p class="muted" id="chartInfo">Memuat candle…</p>
-<p class="muted">Candle hijau naik, merah turun, garis biru VWAP14. Garis kuning harga entry hanya tampil saat chart BTC. Harga koin terpilih diperbarui tiap 1 detik; candle dimuat ulang berkala. Mengganti koin/TF chart tidak mengubah strategi maupun simulasi live BTC: sinyal tetap daily + 4 jam.</p></div>
+<p class="muted">Candle hijau naik, merah turun, garis biru VWAP14. Garis oranye POC30, ungu putus-putus VAL/VAH (level 30 hari, sama di semua TF). Panel ATR di bawah: garis 1% dan 2%. Garis kuning harga entry hanya tampil saat chart BTC. Harga koin terpilih diperbarui tiap 1 detik; candle dimuat ulang berkala. Mengganti koin/TF chart tidak mengubah strategi maupun simulasi live BTC: sinyal tetap daily + 4 jam.</p></div>
 </section>
 
 <section class="tab" id="tab-jurnal">
@@ -670,7 +672,7 @@ function drawChart(){
   }
   const last=rows[rows.length-1];
   x.fillStyle='#f3f6ff';
-  drawRsiChart();
+  drawRsiChart();drawAtrChart();
   x.fillText('O '+fmtPrice(last.open,chartSymbol)+'  H '+fmtPrice(last.high,chartSymbol)+'  L '+fmtPrice(last.low,chartSymbol)+'  C '+fmtPrice(last.close,chartSymbol)+'  VWAP '+fmtPrice(last.vwap,chartSymbol)+(chartVP?'  POC30 '+fmtPrice(chartVP.poc,chartSymbol):''),left,cssH-10);
 }
 function drawRsiChart(){
@@ -706,6 +708,48 @@ function drawRsiChart(){
     const label=el(id);if(label)label.textContent=last==null?'—':f(last);
   });
 }
+function drawAtrChart(){
+  const c=el('atrChart');if(!c)return;
+  const cssW=c.clientWidth||1100,cssH=c.clientHeight||140;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const targetW=Math.round(cssW*dpr),targetH=Math.round(cssH*dpr);
+  if(c.width!==targetW||c.height!==targetH){c.width=targetW;c.height=targetH;}
+  const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,cssW,cssH);
+  const all=chartAllCandles.length?chartAllCandles:chartCandles;
+  if(all.length<=15)return;
+  const vals=all.map((cd,i)=>{
+    if(i<14)return null;let sum=0;
+    for(let j=i-13;j<=i;j++){const k=all[j],pc=all[j-1].close;sum+=Math.max(k.high-k.low,Math.abs(k.high-pc),Math.abs(k.low-pc));}
+    return sum/14/cd.close*100;
+  });
+  const start=Math.max(0,all.length-chartCandles.length);
+  const shown=vals.slice(start).filter(v=>v!=null);
+  const ymax=Math.max(2.6,...shown)*1.1;
+  const left=62,right=cssW-18,top=10,bottom=cssH-24;
+  const step=(right-left)/Math.max(1,chartCandles.length);
+  const px=i=>left+step*(i+0.5);
+  const py=v=>top+(ymax-v)*(bottom-top)/ymax;
+  x.font='12px system-ui';
+  // zona terbaik 1-2%
+  x.fillStyle='#25d69a14';x.fillRect(left,py(2),right-left,py(1)-py(2));
+  x.fillStyle='#ff5d7314';x.fillRect(left,top,right-left,py(2)-top);
+  [1,2].forEach(v=>{
+    x.strokeStyle=v===2?'#ff5d73':'#ffffff33';x.setLineDash([5,5]);
+    x.beginPath();x.moveTo(left,py(v));x.lineTo(right,py(v));x.stroke();x.setLineDash([]);
+    x.fillStyle='#9aa8c7';x.fillText(v+'%',34,py(v)+4);
+  });
+  x.strokeStyle='#25d69a';x.lineWidth=2;x.beginPath();let started=false;
+  for(let i=start;i<all.length;i++){
+    const v=vals[i];if(v==null)continue;
+    const xx=px(i-start),yy=py(v);
+    if(!started){x.moveTo(xx,yy);started=true;}else x.lineTo(xx,yy);
+  }
+  x.stroke();
+  const last=vals[vals.length-1];
+  const label=el('atrVal');
+  if(label&&last!=null)label.textContent=f(last)+'%'+(last>2?' — banjir, perkecil entry':last>=1?' — wilayah terbaik':' — pasar diam');
+}
+
 async function loadCandles(){
   const token=++chartLoadToken,symbol=chartSymbol,interval=chartInterval;
   try{
