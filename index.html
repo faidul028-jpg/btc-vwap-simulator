@@ -64,6 +64,7 @@ progress{width:100%;height:18px}
 .coin-name{font-size:17px;font-weight:800}
 .bias{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:#1d2a4d;white-space:nowrap}
 .bias.long{color:#25d69a}.bias.short{color:#ff8fa0}
+.rsi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.rsi-box{background:#0d1730;border:1px solid #24365f;border-radius:12px;padding:12px}.rsi-values{display:flex;gap:14px;flex-wrap:wrap;font-size:15px;margin:8px 0}.rsi-warn{background:#3a2d10;border:1px solid #8a6d1f;color:#ffd97a;border-radius:10px;padding:10px;margin-top:10px}.rsi-ok{color:#25d69a;font-weight:700}.rsi-down{color:#ff8fa0;font-weight:700}
 .coin-price{font-size:19px;font-weight:800;overflow-wrap:anywhere;line-height:1.25}
 .coin-change{font-size:13px;font-weight:700}
 .coin-meta{font-size:12.5px;color:#9aa8c7;line-height:1.5}
@@ -169,6 +170,10 @@ Saat halaman ditutup tidak ada proses latar belakang; ketika dibuka kembali, can
 <button id="pauseBtn" onclick="togglePause()">Jeda simulasi</button>
 <button onclick="requestNotify()">Aktifkan notifikasi browser</button></div>
 <p class="muted">Entry otomatis hanya dari candle 4 jam yang close setelah simulasi dimulai. Jika halaman sempat ditutup, candle yang belum diproses akan dikejar saat halaman dibuka lagi, memakai harga open candle berikutnya. Pertama kali dimulai, tidak ada entry historis. Notifikasi browser hanya saat halaman terbuka.</p></div>
+<div class="card"><h2>RSI Tren Besar</h2>
+<p class="muted">RSI14, RSI30, RSI70 seperti di Binance. Hanya lampu peringatan untuk membaca pasar bullish/bearish — tidak memblokir entry dan aturan VWAP asli tidak berubah.</p>
+<div id="rsiPanel">Memuat RSI…</div>
+<p class="muted">Cara baca: RSI14 dan RSI30 di atas RSI70 = tren besar cenderung naik. Keduanya di bawah RSI70 = tren besar cenderung turun. RSI14 di atas 70 jangan kejar long; di bawah 30 jangan kejar short.</p></div>
 <div class="cols">
 <div class="card"><h2>Checklist</h2><div id="checks">Memuat…</div></div>
 <div class="card"><h2>Statistik ringkas</h2><div id="stats">Memuat…</div></div>
@@ -298,7 +303,7 @@ function loadState(){
   }catch(e){return defaultState();}
 }
 let state=loadState();
-let price=null,daily=[],h4=[],analysis=null,lastError=null,nextClose=null;
+let price=null,daily=[],weekly=[],h4=[],analysis=null,lastError=null,nextClose=null;
 let chartInterval=localStorage.getItem(CHART_TF_KEY)||'4h';
 if(!TF.some(([v])=>v===chartInterval))chartInterval='4h';
 let chartCandles=[],refreshing=false,loadingCandles=false,lastRefreshAt=0;
@@ -338,6 +343,49 @@ function parse(rows){
 function sign(c){
   if(!c||!c.vwap||c.close===c.vwap)return 0;
   return c.close>c.vwap?1:-1;
+}
+function rsiSeries(rows,period){
+  const closes=rows.map(c=>c.close),out=new Array(closes.length).fill(null);
+  if(closes.length<=period)return out;
+  let ag=0,al=0;
+  for(let i=1;i<=period;i++){const d=closes[i]-closes[i-1];ag+=Math.max(d,0);al+=Math.max(-d,0);}
+  ag/=period;al/=period;
+  out[period]=al===0?100:100-100/(1+ag/al);
+  for(let i=period+1;i<closes.length;i++){
+    const d=closes[i]-closes[i-1];
+    ag=(ag*(period-1)+Math.max(d,0))/period;
+    al=(al*(period-1)+Math.max(-d,0))/period;
+    out[i]=al===0?100:100-100/(1+ag/al);
+  }
+  return out;
+}
+function rsiSnapshot(rows){
+  const now=Date.now();
+  const closed=rows.filter(c=>c.closeTime<now);
+  if(closed.length<=70)return null;
+  const r14=rsiSeries(closed,14),r30=rsiSeries(closed,30),r70=rsiSeries(closed,70);
+  const i=closed.length-1;
+  if(r14[i]==null||r30[i]==null||r70[i]==null)return null;
+  const trend=(r14[i]>r70[i]&&r30[i]>r70[i])?1:((r14[i]<r70[i]&&r30[i]<r70[i])?-1:0);
+  return {r14:r14[i],r30:r30[i],r70:r70[i],trend};
+}
+function renderRsi(){
+  const box=el('rsiPanel');if(!box)return;
+  const d=rsiSnapshot(daily),w=rsiSnapshot(weekly);
+  if(!d&&!w){box.innerHTML='<p class="muted">Data RSI belum cukup / belum termuat.</p>';return;}
+  function block(title,x){
+    if(!x)return '<div class="rsi-box"><b>'+title+'</b><p class="muted">Data belum cukup.</p></div>';
+    const label=x.trend===1?'<span class="rsi-ok">Bullish — tren besar naik</span>':(x.trend===-1?'<span class="rsi-down">Bearish — tren besar turun</span>':'<span>Netral / transisi</span>');
+    return '<div class="rsi-box"><b>'+title+'</b><div class="rsi-values"><span>RSI14 <b>'+f(x.r14)+'</b></span><span>RSI30 <b>'+f(x.r30)+'</b></span><span>RSI70 <b>'+f(x.r70)+'</b></span></div>'+label+'</div>';
+  }
+  let warn='';
+  const bias=analysis?analysis.bias:0;
+  const trends=[d,w].filter(Boolean).map(x=>x.trend);
+  if(bias&&trends.some(t=>t===-bias))warn+='<div class="rsi-warn">⚠️ Sinyal tool melawan tren besar RSI70 — kecilkan ukuran / tunggu. Entry tidak diblokir.</div>';
+  const fast=[d,w].filter(Boolean).map(x=>x.r14);
+  if(fast.some(v=>v>70))warn+='<div class="rsi-warn">⚠️ RSI14 di atas 70 — jangan kejar long, harga sudah jauh.</div>';
+  if(fast.some(v=>v<30))warn+='<div class="rsi-warn">⚠️ RSI14 di bawah 30 — jangan kejar short, harga sudah jauh.</div>';
+  box.innerHTML='<div class="rsi-grid">'+block('Harian',d)+block('Mingguan',w)+'</div>'+warn;
 }
 function dailyFeatures(at,dailyRows=daily){
   // Binary search: hanya daily yang sudah close sebelum waktu eksekusi (closeTime < at).
@@ -518,6 +566,7 @@ function render(){
     state.trades.map(t=>'<tr><td>'+tm(t.exitTime)+'</td><td>'+(t.dir===1?'LONG':'SHORT')+'</td><td>'+f(t.entryPrice)+'</td><td>'+f(t.exitPrice)+'</td><td class="'+(t.pnl>=0?'pos':'neg')+'">'+f(t.pnl)+' USDT</td><td>'+esc(t.reason)+'</td></tr>').join('')+
     '</table></div>':'Belum ada trade selesai.';
   el('logs').innerHTML=state.logs.length?state.logs.map(x=>'<p><span class="muted">'+tm(x.time)+' WIB</span><br>'+esc(x.msg)+'</p>').join(''):'Belum ada log.';
+  renderRsi();
   renderJournal(state,eq);
   drawChart();
 }
@@ -530,12 +579,14 @@ async function refresh(){
   if(refreshing)return;
   refreshing=true;
   try{
-    const [dailyRows,h4Rows,ticker]=await Promise.all([
+    const [dailyRows,weeklyRows,h4Rows,ticker]=await Promise.all([
       fetchJson('/klines?symbol=BTCUSDT&interval=1d&limit=500'),
+      fetchJson('/klines?symbol=BTCUSDT&interval=1w&limit=500'),
       fetchJson('/klines?symbol=BTCUSDT&interval=4h&limit=1000'),
       fetchJson('/ticker/price?symbol=BTCUSDT')
     ]);
     daily=parse(dailyRows);
+    weekly=parse(weeklyRows);
     h4=parse(h4Rows);
     price=Number(ticker.price);
     const now=Date.now();
