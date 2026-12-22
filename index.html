@@ -34,7 +34,7 @@ button:disabled{opacity:.55;cursor:wait}
 .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{width:100%;border-collapse:collapse;min-width:620px}
 td,th{padding:8px;border-bottom:1px solid #ffffff18;text-align:left;white-space:nowrap}
-canvas.chart{width:100%;height:430px;display:block}
+canvas.chart{width:100%;height:430px;display:block}canvas.rsi-chart{width:100%;height:170px;display:block}.rsi-legend{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 2px;font-size:13px}
 canvas.equity{width:100%;height:240px;display:block}
 .tf{display:flex;flex-wrap:wrap}.tf button{padding:8px 11px}.tf button.active{background:#25d69a}
 label{display:block;margin:10px 0}
@@ -72,7 +72,7 @@ progress{width:100%;height:18px}
 @media(max-width:900px){.coin-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:640px){.coin-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.coin-card{min-height:128px;padding:11px}.coin-card:last-child{grid-column:span 2}.coin-price{font-size:17px}.chart-price{font-size:19px}.coin-buttons{gap:6px}.coin-buttons button{font-size:14px;padding:12px 2px}}
 @media(max-width:380px){.coin-grid{grid-template-columns:minmax(0,1fr)}.coin-card:last-child{grid-column:auto}.coin-card{min-height:0}}
-@media(max-width:640px){.w{padding:10px}header.top h1{font-size:22px}.grid{grid-template-columns:1fr 1fr;gap:8px}.card{padding:13px;margin:9px 0}.v{font-size:20px}canvas.chart{height:330px}canvas.equity{height:210px}button{padding:10px 12px}}
+@media(max-width:640px){.w{padding:10px}header.top h1{font-size:22px}.grid{grid-template-columns:1fr 1fr;gap:8px}.card{padding:13px;margin:9px 0}.v{font-size:20px}canvas.chart{height:330px}canvas.rsi-chart{height:140px}canvas.equity{height:210px}button{padding:10px 12px}}
 @media(max-width:380px){.grid{grid-template-columns:1fr}}
 
 .scan-card{border-color:#25d69a66}
@@ -188,7 +188,10 @@ Saat halaman ditutup tidak ada proses latar belakang; ketika dibuka kembali, can
 <div class="card" id="chartCard"><div class="chart-head"><h2 id="chartTitle">Chart BTC (BTCUSDT) + VWAP14</h2><div class="chart-price" id="chartPrice">—</div></div>
 <div class="coin-buttons" id="coinButtons" aria-label="Pilih koin chart"></div>
 <div class="tf" id="tfButtons"></div>
-<canvas class="chart" id="chart" width="1100" height="430"></canvas><p class="muted" id="chartInfo">Memuat candle…</p>
+<canvas class="chart" id="chart" width="1100" height="430"></canvas>
+<div class="rsi-legend"><b>RSI</b><span style="color:#ff5d9e">RSI14 <b id="rsi14Val">—</b></span><span style="color:#ffd166">RSI30 <b id="rsi30Val">—</b></span><span style="color:#b388ff">RSI70 <b id="rsi70Val">—</b></span><span class="muted">garis 30 / 50 / 70</span></div>
+<canvas class="rsi-chart" id="rsiChart" width="1100" height="170"></canvas>
+<p class="muted" id="chartInfo">Memuat candle…</p>
 <p class="muted">Candle hijau naik, merah turun, garis biru VWAP14. Garis kuning harga entry hanya tampil saat chart BTC. Harga koin terpilih diperbarui tiap 1 detik; candle dimuat ulang berkala. Mengganti koin/TF chart tidak mengubah strategi maupun simulasi live BTC: sinyal tetap daily + 4 jam.</p></div>
 </section>
 
@@ -306,7 +309,7 @@ let state=loadState();
 let price=null,daily=[],weekly=[],h4=[],analysis=null,lastError=null,nextClose=null;
 let chartInterval=localStorage.getItem(CHART_TF_KEY)||'4h';
 if(!TF.some(([v])=>v===chartInterval))chartInterval='4h';
-let chartCandles=[],refreshing=false,loadingCandles=false,lastRefreshAt=0;
+let chartCandles=[],chartAllCandles=[],refreshing=false,loadingCandles=false,lastRefreshAt=0;
 const COINS=[['BTCUSDT','BTC'],['ETHUSDT','ETH'],['SOLUSDT','SOL'],['BNBUSDT','BNB'],['XRPUSDT','XRP']];
 const CHART_SYMBOL_KEY='btcVwapChartSymbol';
 let chartSymbol='BTCUSDT';
@@ -621,7 +624,7 @@ function drawChart(){
   x.setTransform(dpr,0,0,dpr,0,0);
   x.clearRect(0,0,cssW,cssH);
   const rows=chartCandles.filter(r=>r.vwap);
-  if(!rows.length)return;
+  if(!rows.length){drawRsiChart();return;}
   const vals=[];
   rows.forEach(r=>vals.push(r.high,r.low,r.vwap));
   if(chartSymbol==='BTCUSDT'&&state.position)vals.push(state.position.entryPrice);
@@ -654,13 +657,48 @@ function drawChart(){
   }
   const last=rows[rows.length-1];
   x.fillStyle='#f3f6ff';
+  drawRsiChart();
   x.fillText('O '+fmtPrice(last.open,chartSymbol)+'  H '+fmtPrice(last.high,chartSymbol)+'  L '+fmtPrice(last.low,chartSymbol)+'  C '+fmtPrice(last.close,chartSymbol)+'  VWAP '+fmtPrice(last.vwap,chartSymbol),left,cssH-10);
+}
+function drawRsiChart(){
+  const c=el('rsiChart');if(!c)return;
+  const cssW=c.clientWidth||1100,cssH=c.clientHeight||170;
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const targetW=Math.round(cssW*dpr),targetH=Math.round(cssH*dpr);
+  if(c.width!==targetW||c.height!==targetH){c.width=targetW;c.height=targetH;}
+  const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,cssW,cssH);
+  const all=chartAllCandles.length?chartAllCandles:chartCandles;
+  if(all.length<=70)return;
+  const series=[[14,'#ff5d9e','rsi14Val'],[30,'#ffd166','rsi30Val'],[70,'#b388ff','rsi70Val']].map(([period,color,id])=>({period,color,id,values:rsiSeries(all,period)}));
+  const start=Math.max(0,all.length-chartCandles.length);
+  const left=62,right=cssW-18,top=10,bottom=cssH-24;
+  const step=(right-left)/Math.max(1,chartCandles.length);
+  const px=i=>left+step*(i+0.5);
+  const py=v=>top+(100-v)*(bottom-top)/100;
+  x.font='12px system-ui';
+  [30,50,70].forEach(v=>{
+    x.strokeStyle=v===50?'#ffffff33':'#ffffff1c';x.setLineDash(v===50?[]:[5,5]);
+    x.beginPath();x.moveTo(left,py(v));x.lineTo(right,py(v));x.stroke();x.setLineDash([]);
+    x.fillStyle='#9aa8c7';x.fillText(String(v),34,py(v)+4);
+  });
+  series.forEach(({color,id,values})=>{
+    x.strokeStyle=color;x.lineWidth=2;x.beginPath();let started=false;
+    for(let i=start;i<all.length;i++){
+      const v=values[i];if(v==null)continue;
+      const xx=px(i-start),yy=py(v);
+      if(!started){x.moveTo(xx,yy);started=true;}else x.lineTo(xx,yy);
+    }
+    x.stroke();
+    const last=values[values.length-1];
+    const label=el(id);if(label)label.textContent=last==null?'—':f(last);
+  });
 }
 async function loadCandles(){
   const token=++chartLoadToken,symbol=chartSymbol,interval=chartInterval;
   try{
-    const rows=parse(await fetchJson('/klines?symbol='+encodeURIComponent(symbol)+'&interval='+encodeURIComponent(interval)+'&limit=180'));
+    const rows=parse(await fetchJson('/klines?symbol='+encodeURIComponent(symbol)+'&interval='+encodeURIComponent(interval)+'&limit=500'));
     if(token!==chartLoadToken||symbol!==chartSymbol)return;
+    chartAllCandles=rows;
     chartCandles=rows.slice(-140);
     const last=chartCandles[chartCandles.length-1];
     if(last&&Date.now()<=last.closeTime&&Number.isFinite(chartPrice)){last.close=chartPrice;last.high=Math.max(last.high,chartPrice);last.low=Math.min(last.low,chartPrice);}
@@ -679,7 +717,7 @@ async function setChartSymbol(symbol,scrollToChart=false){
   if(!COINS.some(c=>c[0]===symbol))return;
   chartSymbol=symbol;chartPrice=monitorPrices[symbol]?monitorPrices[symbol].price:null;
   try{localStorage.setItem(CHART_SYMBOL_KEY,symbol);}catch(e){}
-  chartCandles=[];renderCoinButtons();renderMonitor();drawChart();
+  chartCandles=[];chartAllCandles=[];renderCoinButtons();renderMonitor();drawChart();
   if(scrollToChart){const card=el('chartCard');if(card)card.scrollIntoView({behavior:'smooth',block:'start'});}
   await Promise.allSettled([loadCandles(),liveTick()]);
 }
