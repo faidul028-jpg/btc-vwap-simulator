@@ -1107,6 +1107,7 @@ function renderTradeScanCard(x,idx){
     '<div><span>Stop loss (SL)</span><b>'+fmtPrice(x.sl,x.symbol)+'</b><small>Risiko '+f(x.slPct)+'% dari entry</small></div>'+
     '<div><span>TP1 • 1,5R</span><b>'+fmtPrice(x.tp1,x.symbol)+'</b><small>+'+f(x.tp1Pct)+'% • RR 1:1,5</small></div>'+
     '<div><span>TP2 • 2,5R</span><b>'+fmtPrice(x.tp2,x.symbol)+'</b><small>+'+f(x.tp2Pct)+'% • RR 1:2,5</small></div></div>'+
+    ((x.vp)?'<p class="scan-meta"><b>Level volume 30 hari:</b> POC '+fmtPrice(x.vp.poc,x.symbol)+' • VAL '+fmtPrice(x.vp.val,x.symbol)+' • VAH '+fmtPrice(x.vp.vah,x.symbol)+'<br>'+esc(x.pocLabel)+' (info saja, aturan entry tidak berubah)</p>':'')+
     '<p class="scan-meta"><b>Pemicu:</b> '+esc(x.triggerText)+'<br><b>SL dihitung:</b> '+esc(x.slBasis)+'</p>'+
     '<ul class="scan-reasons">'+x.reasons.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul>'+
     '<p class="scan-warn">⚠️ '+esc(x.warning)+'</p>';
@@ -1131,6 +1132,22 @@ function renderTradeScan(rows,at){
   if(aiBtn&&!aiOpinionLoading)aiBtn.textContent='🤖 Minta pendapat AI';
   if(aiStatus)aiStatus.textContent='Ranking siap. Tekan Minta pendapat AI bila ingin penjelasan Gemini atas hasil ini.';
   return sorted;
+}
+
+function volumeProfile30(closed){
+  const seg=closed.slice(-180);
+  if(seg.length<60)return null;
+  const lo=Math.min(...seg.map(c=>c.low)),hi=Math.max(...seg.map(c=>c.high));
+  if(!(hi>lo))return null;
+  const bins=50,w=(hi-lo)/bins,vol=new Array(bins).fill(0);
+  seg.forEach(c=>{const tp=(c.high+c.low+c.close)/3;const b=Math.min(bins-1,Math.floor((tp-lo)/w));vol[b]+=c.volume;});
+  let poc=0;for(let i=1;i<bins;i++)if(vol[i]>vol[poc])poc=i;
+  const total=vol.reduce((a,b)=>a+b,0);let acc=vol[poc],a=poc,b=poc;
+  while(acc<total*0.70&&(a>0||b<bins-1)){
+    const va=a>0?vol[a-1]:-1,vb=b<bins-1?vol[b+1]:-1;
+    if(vb>=va){b++;acc+=vol[b];}else{a--;acc+=vol[a];}
+  }
+  return {poc:lo+(poc+0.5)*w,val:lo+a*w,vah:lo+(b+1)*w};
 }
 
 function buildTradeScan(symbol,price,dailyRows,h4Rows,config,now){
@@ -1168,6 +1185,9 @@ function buildTradeScan(symbol,price,dailyRows,h4Rows,config,now){
   const crossStatus=a.aligned?'fresh cross 4 jam searah bias':(a.cross?'fresh cross 4 jam melawan bias':'belum ada fresh cross 4 jam');
   const entry=(a.valid||a.aligned)?price:trigger;
   const entryBasis=a.valid?'harga live saat sinyal valid':(a.aligned?'harga live, tetapi entry ditahan sampai penghalang hilang':'bersyarat di pemicu cross, bukan entry sekarang');
+  const vp=volumeProfile30(closed);
+  const pocDist=vp?dir*(entry-vp.poc)/entry*100:null;
+  const pocLabel=!vp?'data belum cukup':(pocDist>=-0.3&&pocDist<=1?'✅ Dekat POC — entry ditopang level volume terkuat':(pocDist>1?'⚠️ Jauh dari POC — entry tidak dekat support volume kuat':'POC berada di depan harga (resistance), bukan penopang entry'));
   const entryLow=entry-0.25*atr,entryHigh=entry+0.25*atr;
   const invalidation=dir===1?Math.min(entry,trigger):Math.max(entry,trigger);
   const sl=invalidation-dir*0.5*atr;
@@ -1197,6 +1217,7 @@ function buildTradeScan(symbol,price,dailyRows,h4Rows,config,now){
     'Candle 4 jam terakhir: '+crossStatus+'; close '+fmtPrice(signal.close,symbol)+' vs VWAP '+fmtPrice(signal.vwap,symbol)+'.',
     'Skor kualitas '+a.score+'/4'+(failed.length?'; yang belum lolos: '+failed.join(', ')+'.':'; semua poin kualitas lolos.'),
     'Volume candle sinyal '+f(volumeRatio)+'× rata-rata 20 candle sebelumnya; body searah bias '+f(a.bodyAligned)+'%.',
+    (vp?('Level volume 30 hari: POC '+fmtPrice(vp.poc,symbol)+' ('+(pocDist>=0?f(pocDist)+'% di belakang entry':f(Math.abs(pocDist))+'% di depan entry')+'), area nilai VAL '+fmtPrice(vp.val,symbol)+' – VAH '+fmtPrice(vp.vah,symbol)+'. '+pocLabel+'. Info kualitas saja, tidak memblokir entry.'):'Level volume 30 hari belum bisa dihitung.'),
     'Level breakout Donchian20 4 jam '+(dir===1?'di atas':'di bawah')+' sekitar '+fmtPrice(breakout,symbol)+' ('+(breakoutPct>=0?f(breakoutPct)+'% lagi':'sudah dilewati '+f(Math.abs(breakoutPct))+'%')+'); ATR14 4 jam '+fmtPrice(atr,symbol)+' USDT ('+f(atr/price*100)+'%).'
   ];
   let warning;
@@ -1208,7 +1229,7 @@ function buildTradeScan(symbol,price,dailyRows,h4Rows,config,now){
     cross:a.cross,aligned:a.aligned,crossStatus,valid:a.valid,suggestion,readiness,readinessRank,
     trigger,triggerText,entry,entryBasis,entryLow,entryHigh,sl,tp1,tp2,
     slPct:Math.abs(sl/entry-1)*100,tp1Pct:Math.abs(tp1/entry-1)*100,tp2Pct:Math.abs(tp2/entry-1)*100,
-    atr,volumeRatio,bodyAligned:a.bodyAligned,breakout,breakoutPct,reasons,warning,
+    atr,volumeRatio,bodyAligned:a.bodyAligned,breakout,breakoutPct,reasons,warning,vp,pocDist,pocLabel,
     slBasis:'level invalidasi '+(dir===1?'terendah':'tertinggi')+' antara entry acuan dan VWAP 4 jam ('+fmtPrice(invalidation,symbol)+') '+(dir===1?'dikurangi':'ditambah')+' buffer 0,5×ATR14 4 jam ('+fmtPrice(0.5*atr,symbol)+').',
     signalCloseTime:signal.closeTime,error:null};
 }
@@ -1232,7 +1253,7 @@ async function runTradeScan(){
       try{
         const [dailyRaw,h4Raw]=await Promise.all([
           fetchJson('/klines?symbol='+symbol+'&interval=1d&limit=60'),
-          fetchJson('/klines?symbol='+symbol+'&interval=4h&limit=80')
+          fetchJson('/klines?symbol='+symbol+'&interval=4h&limit=220')
         ]);
         let livePrice=priceMap[symbol];
         if(!Number.isFinite(livePrice))livePrice=Number((await fetchJson('/ticker/price?symbol='+symbol)).price);
