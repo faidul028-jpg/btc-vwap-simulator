@@ -165,6 +165,18 @@ Saat halaman ditutup tidak ada proses latar belakang; ketika dibuka kembali, can
 <div class="card">Skor setup<div class="v" id="score">—</div><div class="muted" id="decision"></div></div>
 <div class="card">Candle 4 jam berikutnya<div class="v" id="countdown">—</div><div class="muted" id="nextclose"></div></div>
 </div>
+<div class="card"><h2>Akun Demo $1.000 — Auto + Manual</h2>
+<p class="muted">Bot demo jalan sendiri memakai aturan Bang (saldo auto $1.000). Bang juga bisa order sendiri di akun manual terpisah ($1.000), jadi bisa ada 2 posisi sekaligus: satu punya bot, satu punya Bang. Semua uang simulasi, tidak ada order asli.</p>
+<div class="grid">
+<div class="card">Saldo AUTO (bot)<div class="v" id="autoEq">—</div><div class="muted" id="autoPos">—</div></div>
+<div class="card">Saldo MANUAL (Bang)<div class="v" id="manualEq">—</div><div class="muted" id="manualPos">—</div></div>
+</div>
+<div class="actions">
+<button class="primary" onclick="manualTrade(1)">🟢 Beli / Long manual</button>
+<button onclick="manualTrade(-1)">🔴 Jual / Short manual</button>
+<button onclick="manualClose()">Tutup posisi manual</button>
+</div>
+<p class="muted" id="manualMsg">Posisi manual memakai seluruh saldo manual, fee 0,07% sekali masuk dan sekali keluar, sama seperti bot.</p></div>
 <div class="card"><h2>Status sinyal</h2><p class="bigstatus" id="explanation">Memuat…</p>
 <div class="actions"><button class="primary" onclick="manualEntry()">Tes entry sinyal terakhir</button>
 <button id="pauseBtn" onclick="togglePause()">Jeda simulasi</button>
@@ -290,17 +302,20 @@ const tm=t=>new Date(t).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
 
-function defaultState(initial=10000,allocation=1){
-  return {initial,equity:initial,peak:initial,allocation,position:null,trades:[],logs:[],lastProcessedClose:null,startedAt:Date.now(),market:{},config:{...DEFAULT_CONFIG}};
+function defaultState(initial=1000,allocation=1){
+  return {initial,equity:initial,peak:initial,allocation,position:null,trades:[],manualEquity:initial,manualPeak:initial,manualPosition:null,manualTrades:[],logs:[],lastProcessedClose:null,startedAt:Date.now(),market:{},config:{...DEFAULT_CONFIG}};
 }
 function loadState(){
   try{
     const raw=localStorage.getItem(STATE_KEY);
     if(!raw)return defaultState();
     const s=JSON.parse(raw);
-    const base=defaultState(Number(s.initial)||10000,Number(s.allocation)||1);
+    const base=defaultState(1000,Number(s.allocation)||1);
     const merged={...base,...s,config:{...DEFAULT_CONFIG,...(s.config||{})}};
     if(!Array.isArray(merged.trades))merged.trades=[];
+    if(!Array.isArray(merged.manualTrades))merged.manualTrades=[];
+    if(!Number.isFinite(merged.manualEquity))merged.manualEquity=1000;
+    if(merged.initial!==1000&&!merged.position&&merged.trades.length===0){merged.initial=1000;merged.equity=1000;merged.peak=1000;}
     if(!Array.isArray(merged.logs))merged.logs=[];
     if(!Number.isFinite(merged.equity))merged.equity=merged.initial;
     if(!Number.isFinite(merged.peak))merged.peak=Math.max(merged.initial,merged.equity);
@@ -550,6 +565,7 @@ function render(){
   const s=stats(eq);
   el('price').textContent=Number.isFinite(price)?f(price)+' USDT':'—';
   el('equity').textContent=f(eq)+' USDT';
+  renderDemo();
   el('eqpct').textContent=((eq/state.initial-1)*100).toFixed(2)+'% dari modal awal • PnL '+f(s.totalPnl)+' USDT';
   const p=state.position;
   el('pos').textContent=p?(p.dir===1?'LONG':'SHORT'):'Tidak ada';
@@ -894,6 +910,35 @@ function manualEntry(){
   saveState();render();
   alert('Tes entry simulasi dibuka di harga live.');
 }
+
+function manualTrade(dir){
+  if(state.manualPosition){alert('Posisi manual masih terbuka. Tutup dulu sebelum order lagi.');return;}
+  if(!Number.isFinite(price)){alert('Harga live belum tersedia.');return;}
+  const notional=state.manualEquity;const fee=notional*FEE;state.manualEquity-=fee;
+  state.manualPosition={dir,entryPrice:price,entryTime:Date.now(),notional,entryFee:fee};
+  log('MANUAL '+(dir===1?'LONG':'SHORT')+' di '+f(price));
+  saveState();render();
+}
+function manualClose(){
+  const p=state.manualPosition;
+  if(!p){alert('Tidak ada posisi manual terbuka.');return;}
+  if(!Number.isFinite(price)){alert('Harga live belum tersedia.');return;}
+  const pnl=p.dir*(price/p.entryPrice-1)*p.notional;const fee=p.notional*FEE;const net=pnl-fee;
+  state.manualEquity+=net;state.manualPeak=Math.max(state.manualPeak||1000,state.manualEquity);
+  state.manualTrades.unshift({dir:p.dir,entryTime:p.entryTime,entryPrice:p.entryPrice,exitTime:Date.now(),exitPrice:price,pnl:net,pnlPct:net/p.notional*100,reason:'ditutup manual'});
+  log('MANUAL EXIT '+(p.dir===1?'LONG':'SHORT')+' di '+f(price)+' • PnL '+f(net)+' USDT');
+  state.manualPosition=null;saveState();render();
+}
+function renderDemo(){
+  const ae=el('autoEq');if(!ae)return;
+  const {eq}=equityNow();
+  ae.textContent=f(eq)+' USDT';
+  el('autoPos').textContent=state.position?('Posisi bot: '+(state.position.dir===1?'LONG':'SHORT')+' @ '+f(state.position.entryPrice)):'Bot belum ada posisi, menunggu sinyal sah.';
+  let meq=state.manualEquity,mpnl=0;
+  if(state.manualPosition&&Number.isFinite(price)){mpnl=state.manualPosition.dir*(price/state.manualPosition.entryPrice-1)*state.manualPosition.notional;meq+=mpnl;}
+  el('manualEq').textContent=f(meq)+' USDT';
+  el('manualPos').textContent=state.manualPosition?('Posisi Bang: '+(state.manualPosition.dir===1?'LONG':'SHORT')+' @ '+f(state.manualPosition.entryPrice)+' • PnL berjalan '+f(mpnl)+' USDT'):'Bang belum ada posisi manual.';
+}
 function togglePause(){
   state.config.paused=!state.config.paused;
   log('Pengaturan diperbarui: '+JSON.stringify({allocation:state.allocation,...state.config}));
@@ -958,8 +1003,8 @@ async function importBackupFile(input){
 }
 function resetSim(){
   if(!confirm('Reset saldo, posisi, trade, dan log simulasi GitHub Pages di browser ini?'))return;
-  const initial=state.initial,allocation=state.allocation,cfg={...state.config};
-  state=defaultState(initial,allocation);
+  const allocation=state.allocation,cfg={...state.config};
+  state=defaultState(1000,allocation);
   state.config=cfg;
   log('Simulasi direset.');
   saveState();renderSettings();
