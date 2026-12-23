@@ -205,7 +205,7 @@ Saat halaman ditutup tidak ada proses latar belakang; ketika dibuka kembali, can
 <div class="card" id="chartCard"><div class="chart-head"><h2 id="chartTitle">Chart BTC (BTCUSDT) + VWAP14</h2><div class="chart-price" id="chartPrice">—</div></div>
 <div class="coin-buttons" id="coinButtons" aria-label="Pilih koin chart"></div>
 <div class="tf" id="tfButtons"></div>
-<canvas class="chart" id="chart" width="1100" height="430"></canvas>
+<canvas class="chart" id="chart" width="1100" height="430" style="touch-action:pan-y;cursor:grab"></canvas><div class="actions"><button onclick="chartPan(70)">◀ Data lama</button><button onclick="chartPan(-70)">Data baru ▶</button><button onclick="chartOffset=0;applyChartView();drawChart()">Ke harga sekarang</button></div><p class="muted">Geser chart dengan drag mouse/jari ke kanan untuk melihat data lama, ke kiri untuk kembali. Roda mouse juga bisa.</p>
 <div class="rsi-legend"><b>RSI</b><span style="color:#ff5d9e">RSI14 <b id="rsi14Val">—</b></span><span style="color:#ffd166">RSI30 <b id="rsi30Val">—</b></span><span style="color:#b388ff">RSI70 <b id="rsi70Val">—</b></span><span class="muted">garis 30 / 50 / 70</span></div>
 <canvas class="rsi-chart" id="rsiChart" width="1100" height="170"></canvas>
 <div class="rsi-legend"><b>ATR14 %</b><span style="color:#25d69a">sekarang <b id="atrVal">—</b></span><span class="muted">di bawah 1% diam • 1–2% wilayah terbaik • di atas 2% banjir, perkecil entry</span></div>
@@ -332,7 +332,9 @@ let state=loadState();
 let price=null,daily=[],weekly=[],h4=[],analysis=null,lastError=null,nextClose=null;
 let chartInterval=localStorage.getItem(CHART_TF_KEY)||'4h';
 if(!TF.some(([v])=>v===chartInterval))chartInterval='4h';
-let chartCandles=[],chartAllCandles=[],refreshing=false,loadingCandles=false,lastRefreshAt=0;
+let chartCandles=[],chartAllCandles=[],refreshing=false,loadingCandles=false,lastRefreshAt=0,chartOffset=0;
+function applyChartView(){const end=Math.max(140,chartAllCandles.length-chartOffset);chartCandles=chartAllCandles.slice(Math.max(0,end-140),end);}
+function chartPan(n){chartOffset=Math.max(0,Math.min(Math.max(0,chartAllCandles.length-140),chartOffset+n));applyChartView();drawChart();}
 const COINS=[['BTCUSDT','BTC'],['ETHUSDT','ETH'],['SOLUSDT','SOL'],['BNBUSDT','BNB'],['XRPUSDT','XRP']];
 const CHART_SYMBOL_KEY='btcVwapChartSymbol';
 let chartSymbol='BTCUSDT';let chartVP=null;
@@ -782,7 +784,7 @@ async function loadCandles(){
       if(token===chartLoadToken&&symbol===chartSymbol)chartVP=volumeProfile30(h4.filter(c=>c.closeTime<Date.now()));
     }catch(e){}
     chartAllCandles=rows;
-    chartCandles=rows.slice(-140);
+    applyChartView();
     const last=chartCandles[chartCandles.length-1];
     if(last&&Date.now()<=last.closeTime&&Number.isFinite(chartPrice)){last.close=chartPrice;last.high=Math.max(last.high,chartPrice);last.low=Math.min(last.low,chartPrice);}
     el('chartInfo').textContent=coinName(symbol)+' ('+symbol+') • TF '+interval+' • '+chartCandles.length+' candle • update '+new Date().toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB';
@@ -1783,6 +1785,12 @@ setInterval(loadCandles,15000);
 setInterval(refreshMonitorPrices,10000);
 setInterval(refreshMonitor,60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();loadCandles();liveTick();refreshMonitorPrices();refreshMonitor();}});
+
+(function(){const c=document.getElementById('chart');if(!c)return;let dragX=null;
+c.addEventListener('pointerdown',e=>{dragX=e.clientX;c.setPointerCapture(e.pointerId);});
+c.addEventListener('pointermove',e=>{if(dragX===null)return;const dx=e.clientX-dragX;if(Math.abs(dx)>24){chartPan(dx>0?10:-10);dragX=e.clientX;}});
+c.addEventListener('pointerup',()=>dragX=null);
+c.addEventListener('wheel',e=>{e.preventDefault();chartPan(e.deltaY>0?-10:10);},{passive:false});})();
 window.addEventListener('resize',()=>{drawChart();drawEquityChart();});
 try{const savedTab=localStorage.getItem('btcVwapTab');if(savedTab&&document.getElementById('tab-'+savedTab))showTab(savedTab);}catch(e){}
 </script>
